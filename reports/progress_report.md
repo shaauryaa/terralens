@@ -109,7 +109,7 @@ GPU**, tables and figures generated from the results, **226 automated tests**, o
 - **XLM-R large** and more encoder tuning (learning rate, epochs) to close the gap to E4.
 - An **ensemble** of QLoRA, the best encoder and the best prompted LLM.
 - **Saved models** that can be used with a `predict` command to write the prediction file for the hidden test set.
-- **5-fold video-grouped cross-validation** for model selection, because a validation set of 19 Against comments is noisy.
+- **5-fold video-grouped cross-validation** for model selection, because a validation set with only 19 Against comments makes selection noisy.
 
 ## 6. Team contributions
 
