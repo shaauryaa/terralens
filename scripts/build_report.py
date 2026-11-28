@@ -253,7 +253,7 @@ def build_pdf(blocks: list[tuple], out: Path, scale: float, base_dir: Path) -> i
 def _col_widths(rows: list[list[str]], width: float, ncol: int, font_size: float = 9.0) -> list[float]:
     """Column widths that fill ``width``. Short columns get their natural width (longest cell, so they never wrap);
     the space left is shared by the long columns in proportion to their natural width ("water filling")."""
-    plain = [[re.sub(r"[*`]", "", c) for c in row] for row in rows]
+    plain = [[re.sub(r"[*`]", "", re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", c)) for c in row] for row in rows]
     char_w = 0.5 * font_size  # average Calibri character width, in points
     natural = [(max(len(r[j]) for r in plain) + 2) * char_w for j in range(ncol)]
     if sum(natural) <= width:

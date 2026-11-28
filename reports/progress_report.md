@@ -28,6 +28,19 @@ Two LLMs (**Claude**, **Gemini**) labelled every comment independently using a *
 **gpt-oss-120b** settled their disagreements; agreement is **88.7% (Cohen's kappa 0.717)**, and **31** unresolved
 comments were dropped. On human-labelled data, including Hindi translations, the annotators reach **Macro F1 0.64–0.71**.
 
+**Data sources.** Our comments were collected with the **YouTube Data API v3**
+([developers.google.com/youtube/v3](https://developers.google.com/youtube/v3)); we release their comment and video IDs, labels
+and splits. Validation and test use **only these comments**. Four English stance sets were translated into Hindi and Bengali
+with **IndicTrans2** ([github.com/AI4Bharat/IndicTrans2](https://github.com/AI4Bharat/IndicTrans2)) for **training only**.
+
+| Source (texts used) | Link |
+|---|---|
+| **TerraLens-YT**, ours (3,825, all splits) | [github.com/shaauryaa/terralens/tree/main/data/release](https://github.com/shaauryaa/terralens/tree/main/data/release) |
+| Kaggle Twitter climate sentiment (5,673) | [kaggle.com/datasets/edqian/twitter-climate-change-sentiment-dataset](https://www.kaggle.com/datasets/edqian/twitter-climate-change-sentiment-dataset) |
+| GWSD, news sentences (1,993) | [github.com/yiweiluo/GWStance](https://github.com/yiweiluo/GWStance) |
+| ClimateStance, Reddit (247; 303 gold check) | [github.com/roopalv54/finegrained-climate-change-social-media](https://github.com/roopalv54/finegrained-climate-change-social-media) |
+| SemEval-2016 Task 6, tweets (78) | [aclanthology.org/S16-1003](https://aclanthology.org/S16-1003/) |
+
 ## 2. Methodology & implementation
 
 ![Pipeline](figures/report_pipeline.png "w=7.1")
@@ -45,16 +58,15 @@ comments were dropped. On human-labelled data, including Hindi translations, the
 All trained models use **class-weighted cross-entropy** (mistakes on rare classes cost more). Epochs, thresholds and
 the best model are chosen on **validation only**; test is scored once.
 
-**Implementation:** Python package + **24 scripts**, **12 YAML configs** (11 experiments + YouTube search), **Kaggle T4
-GPU**, one JSON result per run, tables and figures built from those files, **221 automated tests**.
+**Implementation:** Python package + **26 scripts**, **12 YAML configs** (11 experiments + YouTube search), **Kaggle T4
+GPU**, one JSON result per run, tables and figures built from those files, **226 automated tests**.
 
 ## 3. Results & analysis
 
 **11 systems** compared across **4 model families**. **Best system (chosen on validation): QLoRA Qwen3-4B, test Macro F1
 0.678, 2.5× the majority floor (0.268).**
 
-**Macro F1** runs from 0 to 1 and averages the F1 of the three classes, so a model only scores high if it also finds the
-rare Against comments; the range in brackets is the **95% confidence interval**.
+**Macro F1** (0 to 1) averages the three classes' F1, so rare Against counts equally; brackets show the **95% CI**.
 
 | Exp | System | Val Macro F1 | Test Macro F1 [95% CI] | Test Against F1 |
 |---|---|---:|---:|---:|
@@ -67,22 +79,19 @@ rare Against comments; the range in brackets is the **95% confidence interval**.
 | E3 | mmBERT + all extra data (best E3) | 0.674 | 0.561 [0.504, 0.626] | 0.143 |
 | **E4** | **QLoRA Qwen3-4B** | **0.687** | **0.678 [0.598, 0.742]** | **0.419** |
 
-![Test Macro F1 per system](figures/report_results.png "w=3.85") ![E4 confusion matrix](figures/report_confusion.png "w=3.1")
+![Test Macro F1 per system](figures/report_results.png "w=3.45") ![E4 confusion matrix](figures/report_confusion.png "w=2.8")
 
 *Figure 3. Left: every model beats the floor, and the LLM-based systems are highest. Right: most E4 errors confuse Favour and None.*
 
 - **Newest models win.** **mmBERT**, the newest encoder, is the best encoder; **XLM-R** and **MuRIL** never predict Against.
-- **LLMs are best overall.** **E4** leads on validation and test; **three of the four prompted LLMs** beat every encoder
-  on test without any training, but not on validation.
-- **Extra data helped validation, not test.** For mmBERT (mean of 3 seeds), validation rose from **0.628 to 0.665**
-  but test fell from **0.630 to 0.587**: translated tweets, news and Reddit text differ from YouTube comments.
-- **Error analysis:** most E4 errors are **Favour vs None** (35 and 38 test comments); among **40 validation errors**
-  grouped by cause (from English glosses), the most common are **blame/politics talk**, **comments about climate
-  without a stance**, and **generic agreement with the video**.
-- **Robustness:** a retrained E4 run loses little on a **noisy copy of test** (typos, transliteration) and does well
-  on **217 generated hard comments** (Figure 4).
+- **LLMs are best overall.** **E4** leads on validation and test; **three of four prompted LLMs** beat every encoder on test (not on validation).
+- **Extra data helped validation, not test.** mmBERT (3 seeds): validation **0.628 → 0.665**, test **0.630 → 0.587**;
+  translated tweets, news and Reddit text differ from YouTube comments.
+- **Error analysis:** most E4 errors are **Favour vs None** (35 and 38 test comments); the most common causes among
+  **40 validation errors** are **blame/politics talk**, **climate talk without a stance** and **generic agreement**.
+- **Robustness:** a retrained E4 run loses little on a **noisy copy of test** and does well on **217 generated hard comments** (Figure 4).
 
-![E4 robustness](figures/report_robustness.png "w=7.1")
+![E4 robustness](figures/report_robustness.png "w=5.6")
 
 *Figure 4. Noise costs E4 little; implicit stance is the hardest challenge slice.*
 
@@ -90,9 +99,9 @@ rare Against comments; the range in brackets is the **95% confidence interval**.
 
 | Challenge | What we did |
 |---|---|
-| **Against is rare** in every split | Class-weighted loss; Against F1 always reported with its 95% CI; 177 synthetic Against comments added to training |
-| **Labelling 3,825 comments** in two languages without native-speaker annotators | A written guideline, two independent LLM annotators and an adjudicator; agreement and a human gold check measured; unresolved comments dropped |
-| **Romanised and mixed-script** text with noisy spelling | Multilingual encoders and LLMs; romanised training copies; a noisy test copy to check robustness |
+| **Against is rare** in every split | Class-weighted loss; Against F1 reported with its CI; 177 synthetic Against comments |
+| **No native-speaker annotators** | Written guideline, two LLM annotators plus an adjudicator; agreement and gold check measured |
+| **Romanised, mixed-script, noisy** text | Multilingual models; romanised training copies; a noisy test copy |
 
 ## 5. Future work before the final evaluation
 
@@ -110,8 +119,3 @@ rare Against comments; the range in brackets is the **95% confidence interval**.
 | **Shaurya Nigam** (S24CSEU0497) | Data collection, labelling pipeline, model implementation and training, evaluation, report |
 | **Nakshatra Bhateja** (S24CSEU1245) | Data collection, dataset and model research, report |
 
----
-
-Tools and data used: YouTube Data API v3 · Hugging Face Transformers and PEFT · IndicTrans2 · scikit-learn ·
-Kaggle (T4 GPU) · English stance data for translation: SemEval-2016, GWSD, ClimateStance, Kaggle Twitter climate
-sentiment.

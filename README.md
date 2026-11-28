@@ -22,6 +22,10 @@ Every number in this README comes from a file in `results/` (via `reports/result
 Only **Source A** (real YouTube comments) is used for validation and test. Sources B, C and D are
 training-only, and the challenge set and noisy test copy are evaluation-only.
 
+**Download:** [data/release/](data/release/) has the comment IDs, video IDs, languages, splits and labels of
+Source A (no comment text; the [release README](data/release/README.md) shows how to re-fetch it). The rules
+used to label them are in the [labelling guideline](annotation/guidelines.md).
+
 | Source | What it is | Rows | Favour / Against / None | Used for |
 |---|---|---:|---|---|
 | **A** YouTube comments | Hindi and Bengali comments from 64 climate videos, labelled by LLM annotators (see below) | 3,825 | 814 / 100 / 2,911 | train, val, test |
@@ -236,6 +240,7 @@ python scripts/aggregate_labels.py
 python scripts/make_source_a.py
 python scripts/make_splits.py
 python scripts/dataset_stats.py
+python scripts/make_release.py                    # data/release/: ids and labels, no text
 
 # 2. Training-only and evaluation-only data
 python scripts/download_external.py
@@ -287,6 +292,7 @@ terralens/
 ├── configs/               one YAML per experiment (e1_*, e2_*, e3_*, e4_qlora) + youtube_search.yaml
 ├── data/
 │   ├── raw/ interim/ external/ processed/   not committed (comment text, labels, generated data)
+│   ├── release/           public release: comment and video IDs with splits and labels (no text)
 │   ├── splits/            fixed train/val/test id lists
 │   └── challenge/         challenge set, not committed
 ├── docs/CODE_FLOW.md      every script and module: input -> what it does -> output

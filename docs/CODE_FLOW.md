@@ -31,6 +31,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 3.1 | `scripts/make_splits.py` | `source_a.csv` | StratifiedGroupKFold by `video_id` (20 folds, label × language), 70/15/15; tries seeds 42–61 and keeps the first with at least 12 Against and both languages in val and test. Run once. | `data/splits/{train,val,test}_ids.txt`, `results/splits.json` |
 | 3.2 | `scripts/dataset_stats.py` | `source_a.csv`, split ids, external CSVs, earlier `results/*.json` | Counts, class balance, script mix, lengths, top words, agreement summary | `results/dataset_stats.json`, `reports/dataset_stats.md`, `reports/figures/ds_*.png` |
 | 3.3 | `notebooks/01_dataset_stats.ipynb` | `results/dataset_stats.json`, figures | Displays the statistics | (notebook) |
+| 3.4 | `scripts/make_release.py` | `source_a.csv`, split ids, `results/dataset_stats.json` | Writes the public release (ids, language, script, split, label; no text) after checking its counts | `data/release/terralens_yt_labels.csv`, `videos.csv` |
 
 ## 4. Training-only and evaluation-only data
 
