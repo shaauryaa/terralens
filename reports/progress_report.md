@@ -9,29 +9,29 @@ CSET 346 Natural Language Processing · Round 2 Progress Report
 
 ## 1. Dataset
 
-Task: label a comment's stance toward *"Climate change and global warming is a serious concern"* as **Favour**,
-**Against** or **None**. We use **real YouTube comments** because they match the hidden test set: native-script,
+Task: mark a comment's stance toward *"Climate change and global warming is a serious concern"* as **Favour**,
+**Against** or **None**. **Real YouTube comments** are used as they are similar to the hidden test set: native-script,
 romanised (Latin letters) and code-mixed (with English) text.
 
 We collected **6,224 comments from 64 Hindi and Bengali climate videos**. After cleaning and labelling, the dataset has
-**3,825 comments: 814 Favour, 100 Against, 2,911 None** (Hindi 2,377, Bengali 1,448). **1,710** comments are
+**3,825 comments: 814 Favour, 100 Against, 2,911 None** (Hindi 2,377, Bengali 1,448). There are **1,710** comments that are
 romanised and **109** mixed-script.
 
-The split is **grouped by video**, so all comments of a video stay in one split and a model cannot memorise a
+The split is **grouped by video**: all comments of a video are in one split, and a model cannot memorise a
 video's topic: **train 2,765 / validation 522 / test 538** comments from 43 / 11 / 10 videos.
 
 ![Class distribution](figures/report_class_dist.png "w=4.15") ![Script mix](figures/report_script_mix.png "w=2.95")
 
 *Figure 1. Against is the smallest class in every language and split; about half of the comments are not in native script.*
 
-Two LLMs (**Claude**, **Gemini**) labelled every comment independently using a **10-rule guideline**, and
-**gpt-oss-120b** settled their disagreements; agreement is **88.7% (Cohen's kappa 0.717)**, and **31** unresolved
-comments were dropped. On human-labelled data, including Hindi translations, the annotators reach **Macro F1 0.64–0.71**.
+Two LLMs (**Claude**, **Gemini**) independently labelled each comment using a **10-rule guideline**, and
+**gpt-oss-120b** resolved their disagreements; agreement is **88.7% (Cohen's kappa 0.717)**, and **31** unresolved
+comments were dropped. The annotators achieve **Macro F1 0.64–0.71** on human-labelled data, including Hindi translations.
 
-**Data sources.** Our comments were collected with the **YouTube Data API v3**
-([developers.google.com/youtube/v3](https://developers.google.com/youtube/v3)); we release their comment and video IDs, labels
-and splits. Validation and test use **only these comments**. Four English stance sets were translated into Hindi and Bengali
-with **IndicTrans2** ([github.com/AI4Bharat/IndicTrans2](https://github.com/AI4Bharat/IndicTrans2)) for **training only**.
+**Data sources.** We gathered our comments using the **YouTube Data API v3**
+([developers.google.com/youtube/v3](https://developers.google.com/youtube/v3)); we publish their comment and video IDs, labels
+and splits. Only **these comments** are used for validation and test. The four English stance sets were translated into Hindi
+and Bengali using **IndicTrans2** ([github.com/AI4Bharat/IndicTrans2](https://github.com/AI4Bharat/IndicTrans2)) for **training only**.
 
 | Source (texts used) | Link |
 |---|---|
@@ -55,18 +55,18 @@ with **IndicTrans2** ([github.com/AI4Bharat/IndicTrans2](https://github.com/AI4B
 | **E3** Encoder + data | mmBERT + translated, romanised, synthetic | Does more non-YouTube data help? |
 | **E4** QLoRA | Qwen3-4B, adapters on a 4-bit model | LLM knowledge + our labels; fits one T4 |
 
-All trained models use **class-weighted cross-entropy** (mistakes on rare classes cost more). Epochs, thresholds and
-the best model are chosen on **validation only**; test is scored once.
+**Class-weighted cross-entropy** (mistakes on rare classes cost more) is used for all trained models. Epochs, thresholds and
+the best model are selected on **validation only**; test is scored once.
 
 **Implementation:** Python package + **26 scripts**, **12 YAML configs** (11 experiments + YouTube search), **Kaggle T4
-GPU**, one JSON result per run, tables and figures built from those files, **226 automated tests**.
+GPU**, tables and figures generated from the results, **226 automated tests**, one JSON result per run.
 
 ## 3. Results & analysis
 
 **11 systems** compared across **4 model families**. **Best system (chosen on validation): QLoRA Qwen3-4B, test Macro F1
 0.678, 2.5× the majority floor (0.268).**
 
-**Macro F1** (0 to 1) averages the three classes' F1, so rare Against counts equally; brackets show the **95% CI**.
+**Macro F1** (0 to 1) is the average of the three classes' F1, so rare Against counts equally; brackets indicate the **95% CI**.
 
 | Exp | System | Val Macro F1 | Test Macro F1 [95% CI] | Test Against F1 |
 |---|---|---:|---:|---:|
@@ -83,13 +83,13 @@ GPU**, one JSON result per run, tables and figures built from those files, **226
 
 *Figure 3. Left: every model beats the floor, and the LLM-based systems are highest. Right: most E4 errors confuse Favour and None.*
 
-- **Newest models win.** **mmBERT**, the newest encoder, is the best encoder; **XLM-R** and **MuRIL** never predict Against.
-- **LLMs are best overall.** **E4** leads on validation and test; **three of four prompted LLMs** beat every encoder on test (not on validation).
-- **Extra data helped validation, not test.** mmBERT (3 seeds): validation **0.628 → 0.665**, test **0.630 → 0.587**;
-  translated tweets, news and Reddit text differ from YouTube comments.
+- **Newest models win.** The newest encoder is the best one: **mmBERT**, whereas **XLM-R** and **MuRIL** never predict Against.
+- **LLMs are the best overall.** **E4** leads on validation and test; **three of four prompted LLMs** outperform every encoder on test (not on validation).
+- **Extra data helped validation, but not test.** mmBERT (3 seeds): validation **0.628 → 0.665**, test **0.630 → 0.587**;
+  translated tweets, news and Reddit text are different from YouTube comments.
 - **Error analysis:** most E4 errors are **Favour vs None** (35 and 38 test comments); the most common causes among
   **40 validation errors** are **blame/politics talk**, **climate talk without a stance** and **generic agreement**.
-- **Robustness:** a retrained E4 run loses little on a **noisy copy of test** and does well on **217 generated hard comments** (Figure 4).
+- **Robustness:** a retrained E4 run loses little on a **noisy copy of test** (0.686 → 0.677) and does well on **217 generated hard comments** (Figure 4).
 
 ![E4 robustness](figures/report_robustness.png "w=5.6")
 
@@ -99,7 +99,7 @@ GPU**, one JSON result per run, tables and figures built from those files, **226
 
 | Challenge | What we did |
 |---|---|
-| **Against is rare** in every split | Class-weighted loss; Against F1 reported with its CI; 177 synthetic Against comments |
+| **Against is rare** in all splits | Class-weighted loss; Against F1 reported with its CI; 177 synthetic Against comments |
 | **No native-speaker annotators** | Written guideline, two LLM annotators plus an adjudicator; agreement and gold check measured |
 | **Romanised, mixed-script, noisy** text | Multilingual models; romanised training copies; a noisy test copy |
 
@@ -108,9 +108,8 @@ GPU**, one JSON result per run, tables and figures built from those files, **226
 - A **native-speaker check of 150 labels** to measure label noise.
 - **XLM-R large** and more encoder tuning (learning rate, epochs) to close the gap to E4.
 - An **ensemble** of QLoRA, the best encoder and the best prompted LLM.
-- **Saved models** with a `predict` command that writes the prediction file for the hidden test set.
-- **5-fold video-grouped cross-validation** for model selection, since a validation set with 19 Against comments
-  makes selection noisy.
+- **Saved models** that can be used with a `predict` command to write the prediction file for the hidden test set.
+- **5-fold video-grouped cross-validation** for model selection, because a validation set of 19 Against comments is noisy.
 
 ## 6. Team contributions
 
