@@ -11,6 +11,9 @@ tuned on validation only (``terralens.thresholds``) and test is reported both wi
 Outputs
     results/<exp_id>.json                       config, seed, history, metrics
     results/predictions/<exp_id>_{val,test}.csv ids, gold, predictions, logits (no comment text)
+    <save_model_dir>/<exp_id>/                  with --save-model-dir: best weights (QLoRA: LoRA adapter + head),
+                                                tokenizer, model_card.json and a Hub README.md (terralens.model_card);
+                                                used by python -m terralens.predict
 
 Usage:
     python -m terralens.models.encoder --config configs/e2_xlmr.yaml
@@ -33,6 +36,8 @@ import pandas as pd
 import yaml
 
 from terralens import CLAIM, LABEL2ID, LABELS
+from terralens.model_card import save_model_with_card
+from terralens.model_inputs import PROMPT_TEMPLATE, encode_inputs  # noqa: F401  (PROMPT_TEMPLATE re-exported)
 from terralens.reporting import ROOT, environment, split_metrics, write_predictions, write_result
 from terralens.splits import load_splits, normalise_frame
 from terralens.thresholds import predict_labels, tune_offsets
@@ -81,23 +86,15 @@ def class_weights(labels) -> np.ndarray:
     return counts.sum() / (len(LABELS) * counts)
 
 
-PROMPT_TEMPLATE = ("Claim: {claim}\n"
-                   "Comment: {text}\n"
-                   "Stance of the comment toward the claim (Favour, Against or None):")
-
-
 class PairDataset:
-    """(claim, comment) sentence pairs for encoders; ``prompt=True`` gives one prompt string (decoder models)."""
+    """(claim, comment) sentence pairs for encoders; ``prompt=True`` gives one prompt string (decoder models).
+
+    ``texts`` are already transformed by ``splits.normalise_frame`` (``preprocess.model_text``); the encoding is
+    ``model_inputs.encode_inputs``, the same function prediction uses.
+    """
 
     def __init__(self, tokenizer, claim: str, texts, labels, max_length: int, prompt: bool = False):
-        if prompt:
-            ids = [tokenizer(t, truncation=True, max_length=max_length - 40, add_special_tokens=False)["input_ids"]
-                   for t in texts]
-            short = [tokenizer.decode(i) for i in ids]
-            self.enc = tokenizer([PROMPT_TEMPLATE.format(claim=claim, text=t) for t in short], truncation=True,
-                                 max_length=max_length)
-        else:
-            self.enc = tokenizer([claim] * len(texts), list(texts), truncation="only_second", max_length=max_length)
+        self.enc = encode_inputs(tokenizer, claim, texts, max_length, prompt)
         self.labels = [LABEL2ID[y] for y in labels]
 
     def __len__(self):
@@ -322,9 +319,9 @@ def train_and_evaluate(cfg: dict, limit: int | None = None, results_dir: Path | 
     print(f"[{exp_id}] val macroF1={payload['val']['macro_f1']} test macroF1={payload['test']['macro_f1']} "
           f"test(tuned)={payload['thresholds']['test_tuned']['macro_f1']} -> {path}", flush=True)
     if cfg.get("save_model_dir"):
-        out = Path(cfg["save_model_dir"]) / exp_id
-        model.save_pretrained(out)
-        tok.save_pretrained(out)
+        out = save_model_with_card(model, tok, Path(cfg["save_model_dir"]) / exp_id, cfg, exp_id, payload,
+                                   result_path=path)
+        print(f"[{exp_id}] saved model, tokenizer and model_card.json -> {out}", flush=True)
     return payload
 
 

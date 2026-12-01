@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from terralens import LABELS
-from terralens.preprocess import clean_text, tag_script
+from terralens.preprocess import model_text, tag_script
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_A = ROOT / "data" / "processed" / "source_a.csv"
@@ -34,7 +34,7 @@ def normalise_frame(df: pd.DataFrame, source: str | None = None) -> pd.DataFrame
         if col not in df.columns:
             df[col] = ""
     df["id"] = df["id"].astype(str)
-    df["text"] = df["text"].fillna("").astype(str).map(clean_text)
+    df["text"] = df["text"].fillna("").astype(str).map(model_text)
     missing_script = df["script"].fillna("").astype(str) == ""
     df.loc[missing_script, "script"] = df.loc[missing_script, "text"].map(tag_script)
     df["tags"] = df["tags"].fillna("").astype(str).replace("", "[]")

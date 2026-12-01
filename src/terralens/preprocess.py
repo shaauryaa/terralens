@@ -109,6 +109,21 @@ def clean_text(text: str, lowercase: bool = False) -> str:
     return collapse_whitespace(text)
 
 
+# Version of the text transform the models are trained with. Stored in every model_card.json; prediction
+# refuses a model whose card names another version.
+TEXT_TRANSFORM_VERSION = "clean_text-v1"
+
+
+def model_text(text) -> str:
+    """The one text transform applied to a comment before tokenisation, in training and in prediction.
+
+    Source A text is ``clean_text(raw comment)`` (scripts/merge_and_dedup.py) and ``splits.normalise_frame``
+    applies this function again before training; ``clean_text`` is idempotent on all 6,224 collected comments,
+    so a raw comment at prediction time gets exactly the text the model was trained on.
+    """
+    return clean_text(text)
+
+
 def script_counts(text: str) -> dict[str, int]:
     """Number of characters from each script of interest."""
     return {
