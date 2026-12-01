@@ -284,6 +284,27 @@ python scripts/make_report_figures.py      # progress-report figures
 python scripts/build_report.py             # reports/progress_report.pdf (2 A4 pages)
 ```
 
+## Predict on a new file
+
+`input.csv` needs the columns `Id` and `text`. The command writes `output_11.csv` (`Id,label`, same rows in the same
+order, labels `Favour` / `Against` / `None`), re-reads it, checks row count, Id sequence and labels, and deletes it
+if any check fails.
+
+```bash
+pip install -e .
+# local model folder (saved by: python -m terralens.models.encoder --config ... --save-model-dir outputs/models)
+python -m terralens.predict --input input.csv --model outputs/models/<exp_id> --group-id 11 --out-dir .
+# model on the Hugging Face Hub
+python -m terralens.predict --input input.csv --model <user>/<repo> --group-id 11 --out-dir .
+# ensemble: repeat --model (probabilities are averaged)
+python -m terralens.predict --input input.csv --model <model A> --model <model B>
+# one comment: label and the three probabilities
+python -m terralens.predict --text "<comment>" --model <model>
+```
+
+Upload a saved model with `python scripts/push_to_hub.py --model-dir outputs/models/<exp_id> --repo-id <user>/<repo>`
+(token from `HF_TOKEN` or `huggingface-cli login`; add `--dry-run` to only list the files).
+
 ## Repository layout
 
 ```
