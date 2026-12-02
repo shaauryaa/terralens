@@ -31,6 +31,9 @@ def test_dry_run_writes_metrics(tmp_path, monkeypatch):
     # uniform local scores: every answered row takes the LLM label, the rest the first label (Favour)
     assert v["labels_changed_by_llm"] == 3
     assert "macro_f1" in v["hybrid"] and "balanced_prior" in v["hybrid"] and "caveat" in out
+    ci = v["hybrid"]["bootstrap_ci"]
+    assert {"macro_f1", "against_f1", "per_class_f1"} <= set(ci) and "Favour" in ci["per_class_f1"]
+    assert "bootstrap_ci" in out["local_only"]
 
 
 @pytest.mark.skipif(not (ROOT / "data" / "splits" / "test_ids.txt").is_file(), reason="splits not present")

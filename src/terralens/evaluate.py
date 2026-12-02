@@ -104,7 +104,8 @@ def bootstrap_ci(y_true, y_pred, n_resamples: int = 1000, seed: int = 42, alpha:
     yp = np.asarray(list(y_pred), dtype=object)
     n = len(yt)
     if n == 0:
-        return {"macro_f1": [None, None], "against_f1": [None, None], "n_resamples": 0, "seed": seed}
+        return {"macro_f1": [None, None], "against_f1": [None, None],
+                "per_class_f1": {l: [None, None] for l in labels}, "n_resamples": 0, "seed": seed}
     lab = list(labels)
     idx_map = {l: i for i, l in enumerate(lab)}
     t = np.array([idx_map.get(v, -1) for v in yt])
@@ -113,6 +114,7 @@ def bootstrap_ci(y_true, y_pred, n_resamples: int = 1000, seed: int = 42, alpha:
     k = len(lab)
     a = idx_map.get("Against")
     macro, against = np.empty(n_resamples), np.empty(n_resamples)
+    per_class = np.empty((n_resamples, k))
     for b in range(n_resamples):
         s = rng.integers(0, n, n)
         tt, pp = t[s], p[s]
@@ -125,9 +127,12 @@ def bootstrap_ci(y_true, y_pred, n_resamples: int = 1000, seed: int = 42, alpha:
             f1s[c] = 2 * tp / denom if denom else 0.0
         macro[b] = f1s.mean()
         against[b] = f1s[a] if a is not None else np.nan
+        per_class[b] = f1s
     q = [100 * alpha / 2, 100 * (1 - alpha / 2)]
     return {"macro_f1": [round(float(x), 4) for x in np.percentile(macro, q)],
             "against_f1": [round(float(x), 4) for x in np.percentile(against, q)],
+            "per_class_f1": {l: [round(float(x), 4) for x in np.percentile(per_class[:, i], q)]
+                             for i, l in enumerate(lab)},
             "n_resamples": n_resamples, "seed": seed}
 
 

@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from terralens import LABELS  # noqa: E402
 from terralens.cv import balanced_prior_macro_f1  # noqa: E402
-from terralens.evaluate import evaluate  # noqa: E402
+from terralens.evaluate import bootstrap_ci, evaluate  # noqa: E402
 from terralens.llm_api import LOCAL_WEIGHT, PROVIDERS, LLMClient, combine  # noqa: E402
 from terralens.reporting import now  # noqa: E402
 from terralens.splits import load_splits  # noqa: E402
@@ -68,6 +68,7 @@ def metrics(gold, pred, lang) -> dict:
     r = evaluate(list(gold), list(pred), groups=list(lang))
     r["accuracy"] = float(np.mean(np.asarray(gold) == np.asarray(pred)))
     r["balanced_prior"] = balanced_prior_macro_f1(list(gold), list(pred))
+    r["bootstrap_ci"] = bootstrap_ci(list(gold), list(pred))  # comment bootstrap, 1,000 resamples, 95%
     for k in ("confusion_matrix",):
         v = r[k]
         r[k] = v.to_dict() if hasattr(v, "to_dict") else v

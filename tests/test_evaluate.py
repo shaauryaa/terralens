@@ -18,6 +18,15 @@ def test_bootstrap_ci_contains_point_estimate_and_is_reproducible():
     assert ci == bootstrap_ci(y, p, n_resamples=300, seed=1)
 
 
+def test_bootstrap_ci_per_class_matches_against_and_brackets_favour():
+    y, p = _data()
+    ci = bootstrap_ci(y, p, n_resamples=300, seed=1)
+    assert set(ci["per_class_f1"]) == {"Favour", "Against", "None"}
+    assert ci["per_class_f1"]["Against"] == ci["against_f1"]
+    fav = 2 * 25 / (2 * 25 + 5 + 5)  # tp 25, fn 5, fp 5
+    assert ci["per_class_f1"]["Favour"][0] <= fav <= ci["per_class_f1"]["Favour"][1]
+
+
 def test_bootstrap_ci_perfect_predictions():
     y = ["Favour", "Against", "None"] * 10
     ci = bootstrap_ci(y, y, n_resamples=50)

@@ -1,0 +1,301 @@
+{
+  "experiment_id": "hybrid_test_check",
+  "timestamp": "2026-12-02T21:31:03+00:00",
+  "seed": 42,
+  "split": "test",
+  "rows": 538,
+  "rule": "p = 0.7 * local probabilities + 0.3 * one-hot(LLM label); label = argmax; fixed before this check, not tuned",
+  "local_model": "cv_mmbert_r5",
+  "local_scores": "results/predictions/final_test_check_cv_mmbert_r5_test.csv",
+  "caveat": "gemini-3.5-flash-lite also labelled the dataset (with Claude Sonnet; gpt-oss-120b adjudicated disagreements), so the Gemini vote's agreement with the gold labels is optimistic and not a clean held-out estimate. The Groq variant (gpt-oss-120b, adjudicator only) is less circular but not free of it.",
+  "local_only": {
+    "macro_f1": 0.5629087617929387,
+    "against_f1": 0.13793103448275862,
+    "per_class": {
+      "precision": {
+        "Favour": 0.7723577235772358,
+        "Against": 0.25,
+        "None": 0.8206388206388207
+      },
+      "recall": {
+        "Favour": 0.6089743589743589,
+        "Against": 0.09523809523809523,
+        "None": 0.925207756232687
+      },
+      "f1": {
+        "Favour": 0.6810035842293907,
+        "Against": 0.13793103448275862,
+        "None": 0.8697916666666666
+      },
+      "support": {
+        "Favour": 156,
+        "Against": 21,
+        "None": 361
+      }
+    },
+    "confusion_matrix": {
+      "Favour": {
+        "Favour": 95,
+        "Against": 4,
+        "None": 24
+      },
+      "Against": {
+        "Favour": 3,
+        "Against": 2,
+        "None": 3
+      },
+      "None": {
+        "Favour": 58,
+        "Against": 15,
+        "None": 334
+      }
+    },
+    "by_group": {
+      "n": {
+        "bn": 211,
+        "hi": 327
+      },
+      "macro_f1": {
+        "bn": 0.5568019298699061,
+        "hi": 0.5422036788979411
+      },
+      "against_f1": {
+        "bn": 0.0,
+        "hi": 0.16
+      }
+    },
+    "accuracy": 0.8011152416356877,
+    "balanced_prior": {
+      "mean": 0.4784,
+      "p2.5": 0.4436,
+      "p97.5": 0.5139,
+      "draws": 1000,
+      "seed": 42,
+      "rows_per_class": 179,
+      "classes_missing": []
+    },
+    "bootstrap_ci": {
+      "macro_f1": [
+        0.5043,
+        0.6238
+      ],
+      "against_f1": [
+        0.0,
+        0.2963
+      ],
+      "per_class_f1": {
+        "Favour": [
+          0.6165,
+          0.7458
+        ],
+        "Against": [
+          0.0,
+          0.2963
+        ],
+        "None": [
+          0.8447,
+          0.8934
+        ]
+      },
+      "n_resamples": 1000,
+      "seed": 42
+    }
+  },
+  "variants": {
+    "gemini": {
+      "model": "gemini-3.5-flash-lite",
+      "api_rows_used": 538,
+      "requests": 31,
+      "seconds": 134.9,
+      "stopped": null,
+      "errors": 4,
+      "labels_changed_by_llm": 26,
+      "hybrid": {
+        "macro_f1": 0.6366447126631236,
+        "against_f1": 0.27586206896551724,
+        "per_class": {
+          "precision": {
+            "Favour": 0.85,
+            "Against": 0.5,
+            "None": 0.8414634146341463
+          },
+          "recall": {
+            "Favour": 0.6538461538461539,
+            "Against": 0.19047619047619047,
+            "None": 0.9556786703601108
+          },
+          "f1": {
+            "Favour": 0.7391304347826086,
+            "Against": 0.27586206896551724,
+            "None": 0.8949416342412452
+          },
+          "support": {
+            "Favour": 156,
+            "Against": 21,
+            "None": 361
+          }
+        },
+        "confusion_matrix": {
+          "Favour": {
+            "Favour": 102,
+            "Against": 4,
+            "None": 14
+          },
+          "Against": {
+            "Favour": 2,
+            "Against": 4,
+            "None": 2
+          },
+          "None": {
+            "Favour": 52,
+            "Against": 13,
+            "None": 345
+          }
+        },
+        "by_group": {
+          "n": {
+            "bn": 211,
+            "hi": 327
+          },
+          "macro_f1": {
+            "bn": 0.7895777914194121,
+            "hi": 0.5829458670959681
+          },
+          "against_f1": {
+            "bn": 0.6666666666666666,
+            "hi": 0.17391304347826086
+          }
+        },
+        "accuracy": 0.8382899628252788,
+        "balanced_prior": {
+          "mean": 0.5549,
+          "p2.5": 0.5147,
+          "p97.5": 0.5959,
+          "draws": 1000,
+          "seed": 42,
+          "rows_per_class": 179,
+          "classes_missing": []
+        },
+        "bootstrap_ci": {
+          "macro_f1": [
+            0.5582,
+            0.7131
+          ],
+          "against_f1": [
+            0.069,
+            0.4828
+          ],
+          "per_class_f1": {
+            "Favour": [
+              0.6777,
+              0.794
+            ],
+            "Against": [
+              0.069,
+              0.4828
+            ],
+            "None": [
+              0.8708,
+              0.9166
+            ]
+          },
+          "n_resamples": 1000,
+          "seed": 42
+        }
+      },
+      "llm_alone_on_answered_rows": {
+        "macro_f1": 0.7960627735849348,
+        "against_f1": 0.6071428571428571,
+        "per_class": {
+          "precision": {
+            "Favour": 0.9020979020979021,
+            "Against": 0.4857142857142857,
+            "None": 0.9194444444444444
+          },
+          "recall": {
+            "Favour": 0.8269230769230769,
+            "Against": 0.8095238095238095,
+            "None": 0.9168975069252078
+          },
+          "f1": {
+            "Favour": 0.862876254180602,
+            "Against": 0.6071428571428571,
+            "None": 0.9181692094313454
+          },
+          "support": {
+            "Favour": 156,
+            "Against": 21,
+            "None": 361
+          }
+        },
+        "confusion_matrix": {
+          "Favour": {
+            "Favour": 129,
+            "Against": 1,
+            "None": 13
+          },
+          "Against": {
+            "Favour": 1,
+            "Against": 17,
+            "None": 17
+          },
+          "None": {
+            "Favour": 26,
+            "Against": 3,
+            "None": 331
+          }
+        },
+        "by_group": {
+          "n": {
+            "bn": 211,
+            "hi": 327
+          },
+          "macro_f1": {
+            "bn": 0.972466081404629,
+            "hi": 0.7459627135553061
+          },
+          "against_f1": {
+            "bn": 1.0,
+            "hi": 0.5416666666666666
+          }
+        },
+        "accuracy": 0.8866171003717472,
+        "balanced_prior": {
+          "mean": 0.8518,
+          "p2.5": 0.8227,
+          "p97.5": 0.8799,
+          "draws": 1000,
+          "seed": 42,
+          "rows_per_class": 179,
+          "classes_missing": []
+        },
+        "bootstrap_ci": {
+          "macro_f1": [
+            0.7402,
+            0.8452
+          ],
+          "against_f1": [
+            0.44,
+            0.7385
+          ],
+          "per_class_f1": {
+            "Favour": [
+              0.8199,
+              0.8994
+            ],
+            "Against": [
+              0.44,
+              0.7385
+            ],
+            "None": [
+              0.8976,
+              0.9372
+            ]
+          },
+          "n_resamples": 1000,
+          "seed": 42
+        }
+      }
+    }
+  }
+}
