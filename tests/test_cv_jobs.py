@@ -228,6 +228,16 @@ def test_launch_plan_order_budget_and_commands():
     assert pl["stage_b_by_recipe"]["r0"]["extra_max_rows"] is None
 
 
+def test_launch_plan_marks_final_unavailable_when_an_ensemble_is_selected(monkeypatch):
+    plan = _load("cv_plan")
+    real = plan._load
+    monkeypatch.setattr(plan, "_load", lambda p: {"chosen": "ens3_nested"} if p.name == "selection_final.json"
+                        else real(p))
+    fin = next(j for j in plan.plan(None)["jobs"] if j["name"] == "final")
+    assert not fin["available"] and fin["push_expanded"] is None and fin["cmds"] == []
+    assert "ens3_nested" in fin["note"]
+
+
 def test_launch_plan_with_a_known_recipe_caps_the_command():
     plan = _load("cv_plan")
     j = next(x for x in plan.plan("r3")["jobs"] if x["name"] == "cv-b-best")

@@ -1,0 +1,181 @@
+{
+  "experiment_id": "ens_mmbert_qlora_mean_summary",
+  "kind": "cv_summary",
+  "exp_id": "ens_mmbert_qlora_mean",
+  "timestamp": "2026-12-02T21:44:31+00:00",
+  "seed": 42,
+  "model_kind": "ensemble",
+  "model_name": null,
+  "recipe": {},
+  "cost": 11,
+  "members": [
+    "cv_mmbert_r5",
+    "cv_qlora_r5"
+  ],
+  "folds_present": [
+    0,
+    1,
+    2
+  ],
+  "n_folds": 5,
+  "dry_run": false,
+  "n": 2032,
+  "n_videos": 31,
+  "pooled": {
+    "n": 2032,
+    "macro_f1": 0.7216,
+    "against_f1": 0.5333,
+    "accuracy": 0.8602,
+    "per_class": {
+      "Favour": {
+        "precision": 0.6723,
+        "recall": 0.7729,
+        "f1": 0.7191,
+        "support": 414
+      },
+      "Against": {
+        "precision": 0.56,
+        "recall": 0.5091,
+        "f1": 0.5333,
+        "support": 55
+      },
+      "None": {
+        "precision": 0.9296,
+        "recall": 0.8957,
+        "f1": 0.9123,
+        "support": 1563
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          320,
+          4,
+          90
+        ],
+        [
+          11,
+          28,
+          16
+        ],
+        [
+          145,
+          18,
+          1400
+        ]
+      ]
+    },
+    "by_lang": {
+      "bn": {
+        "n": 772,
+        "macro_f1": 0.695,
+        "against_f1": 0.5306
+      },
+      "hi": {
+        "n": 1260,
+        "macro_f1": 0.7302,
+        "against_f1": 0.5357
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 599,
+        "macro_f1": 0.7163,
+        "against_f1": 0.5909
+      },
+      "devanagari": {
+        "n": 492,
+        "macro_f1": 0.8085,
+        "against_f1": 0.72
+      },
+      "latin": {
+        "n": 889,
+        "macro_f1": 0.6254,
+        "against_f1": 0.3429
+      },
+      "mixed": {
+        "n": 52,
+        "macro_f1": 0.6268,
+        "against_f1": 0.0
+      }
+    },
+    "ci95_video": {
+      "n_videos": 31,
+      "draws": 1000,
+      "seed": 42,
+      "unit": "video",
+      "macro_f1": [
+        0.6638,
+        0.769
+      ],
+      "against_f1": [
+        0.3877,
+        0.6558
+      ],
+      "accuracy": [
+        0.8355,
+        0.8838
+      ]
+    }
+  },
+  "balanced_prior": {
+    "mean": 0.7198,
+    "p2.5": 0.701,
+    "p97.5": 0.7384,
+    "draws": 1000,
+    "seed": 42,
+    "rows_per_class": 677,
+    "classes_missing": []
+  },
+  "balanced_reweighted_macro_f1": 0.7196,
+  "selection_score": 0.7207,
+  "selection_rule": "selection score = mean(pooled OOF Macro F1, balanced-prior OOF Macro F1 [33/33/33 resampling, 1,000 draws]). A candidate beats another only if its selection score is higher by >= 0.01 AND (the video-bootstrap 95% CI of the paired difference excludes 0 OR the gain holds in >= 4 of 5 folds); otherwise the simpler / cheaper candidate is kept. Candidates are visited from cheapest to most expensive and the current choice is replaced only by a candidate that beats it.",
+  "per_fold": {
+    "0": {
+      "n": 616,
+      "macro_f1": 0.7456,
+      "against_f1": 0.5714,
+      "accuracy": 0.8685
+    },
+    "1": {
+      "n": 717,
+      "macro_f1": 0.7063,
+      "against_f1": 0.5333,
+      "accuracy": 0.8438
+    },
+    "2": {
+      "n": 699,
+      "macro_f1": 0.7116,
+      "against_f1": 0.4848,
+      "accuracy": 0.8698
+    }
+  },
+  "fold_macro_f1_mean": 0.7212,
+  "fold_macro_f1_sd": 0.0213,
+  "fold_against_f1_mean": 0.5298,
+  "fold_against_f1_sd": 0.0434,
+  "best_epoch_by_fold": {
+    "0": null,
+    "1": null,
+    "2": null
+  },
+  "median_best_epoch": null,
+  "loss_gap_at_best_by_fold": {
+    "0": null,
+    "1": null,
+    "2": null
+  },
+  "loss_gap_at_best_mean": null,
+  "loss_gap_note": "validation loss minus running train loss at the best evaluation point, same class-weighted criterion; a large positive gap means the model fits its training rows much better than unseen videos (overfitting indicator)",
+  "train_rows_mean": null,
+  "fold_json_files": [
+    "ens_mmbert_qlora_mean_fold0.json",
+    "ens_mmbert_qlora_mean_fold1.json",
+    "ens_mmbert_qlora_mean_fold2.json"
+  ]
+}

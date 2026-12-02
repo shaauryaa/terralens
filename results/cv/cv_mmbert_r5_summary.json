@@ -2,7 +2,7 @@
   "experiment_id": "cv_mmbert_r5_summary",
   "kind": "cv_summary",
   "exp_id": "cv_mmbert_r5",
-  "timestamp": "2026-12-02T11:55:49+00:00",
+  "timestamp": "2026-12-02T21:45:27+00:00",
   "seed": 42,
   "model_kind": "encoder",
   "model_name": "jhu-clsp/mmBERT-base",

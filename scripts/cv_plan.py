@@ -264,9 +264,13 @@ def plan(recipe_arg: str | None = None) -> dict:
                         budget_steps=bb["steps"], recipe=best, extra_max_rows=bb["extra_max_rows"]))
     # Final: test check + final fit of the selected system
     sel = _load(RES / "cv" / "selection_final.json")
+    fs, why_not = None, None
     if sel.get("chosen"):
-        summary = _load(RES / "cv" / f"{sel['chosen']}_summary.json")
-        fs = final_spec(sel["chosen"], summary)
+        try:
+            fs = final_spec(sel["chosen"], _load(RES / "cv" / f"{sel['chosen']}_summary.json"))
+        except SystemExit as e:  # ensemble or prompted LLM selected: no single final_fit.py job
+            why_not = str(e)
+    if fs:
         cmds = [f"python scripts/final_fit.py {fs['flags']} --epochs {fs['epochs']:g} --mode test-check",
                 f"python scripts/final_fit.py {fs['flags']} --epochs {fs['epochs']:g} --mode all "
                 "--save-model-dir outputs/models"]
@@ -274,6 +278,9 @@ def plan(recipe_arg: str | None = None) -> dict:
                         f"test check, then final fit of {fs['exp_id']} ({fs['epochs']:g} epochs)",
                         pip=QPIP if fs["model"] == "qlora" else None,
                         include=[f"results/cv/{fs['exp_id']}_summary.json"]))
+    elif why_not:
+        jobs.append(job("final", "final", [], 0, f"selected {sel['chosen']}: {why_not}", available=False,
+                        needs="a single trained run as the final selection (see the note)"))
     else:
         rc = best or max(RECIPES, key=lambda r: sb[r]["minutes"])
         est = final_minutes(sp, "qlora", rc, sb[rc]["extra_max_rows"], QLORA_EPOCHS)

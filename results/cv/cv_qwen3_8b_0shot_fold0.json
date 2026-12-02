@@ -1,0 +1,137 @@
+{
+  "experiment_id": "cv_qwen3_8b_0shot_fold0",
+  "timestamp": "2026-12-02T13:27:55+00:00",
+  "kind": "cv_fold",
+  "model_kind": "llm_prompt",
+  "exp_id_base": "cv_qwen3_8b_0shot",
+  "fold": 0,
+  "n_folds": 5,
+  "cv_folds_file": "data/splits/cv_folds.csv",
+  "config": {
+    "shots": 0,
+    "shot_quota": {
+      "Favour": 2,
+      "Against": 2,
+      "None": 1
+    },
+    "max_shot_tokens": 40,
+    "max_new_tokens": 8,
+    "batch_size": 8,
+    "load_in_4bit": true,
+    "compute_dtype": "float16",
+    "seed": 42,
+    "max_comment_chars": 600,
+    "n_boot": 1000,
+    "model_name": "Qwen/Qwen3-8B",
+    "cost": 5
+  },
+  "cost": 5,
+  "seed": 42,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "few_shot_ids": [],
+  "few_shot_labels": [],
+  "probabilities": "one-hot of the parsed label (label-token probabilities are not recorded)",
+  "history": [],
+  "best_epoch": null,
+  "best": {},
+  "data": {
+    "val_fold": 616,
+    "train_part": 2671
+  },
+  "parse_failures": 0,
+  "seconds_model_load": 139.8,
+  "seconds": 268.9,
+  "metrics": {
+    "n": 616,
+    "macro_f1": 0.5494,
+    "against_f1": 0.1481,
+    "accuracy": 0.8279,
+    "per_class": {
+      "Favour": {
+        "precision": 0.8,
+        "recall": 0.4885,
+        "f1": 0.6066,
+        "support": 131
+      },
+      "Against": {
+        "precision": 0.6667,
+        "recall": 0.0833,
+        "f1": 0.1481,
+        "support": 24
+      },
+      "None": {
+        "precision": 0.833,
+        "recall": 0.9631,
+        "f1": 0.8934,
+        "support": 461
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          64,
+          0,
+          67
+        ],
+        [
+          0,
+          2,
+          22
+        ],
+        [
+          16,
+          1,
+          444
+        ]
+      ]
+    },
+    "ci95": null,
+    "by_lang": {
+      "bn": {
+        "n": 257,
+        "macro_f1": 0.6706,
+        "against_f1": 0.3077
+      },
+      "hi": {
+        "n": 359,
+        "macro_f1": 0.471,
+        "against_f1": 0.0
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 203,
+        "macro_f1": 0.7134,
+        "against_f1": 0.3636
+      },
+      "devanagari": {
+        "n": 171,
+        "macro_f1": 0.4869,
+        "against_f1": 0.0
+      },
+      "latin": {
+        "n": 227,
+        "macro_f1": 0.4287,
+        "against_f1": 0.0
+      },
+      "mixed": {
+        "n": 15,
+        "macro_f1": 0.4667,
+        "against_f1": 0.0
+      }
+    }
+  },
+  "oof_file": "results/predictions/cv/cv_qwen3_8b_0shot_fold0.csv"
+}

@@ -1,0 +1,57 @@
+{
+  "experiment_id": "ens3_nested_fold0",
+  "timestamp": "2026-12-02T21:44:37+00:00",
+  "kind": "cv_fold",
+  "model_kind": "ensemble",
+  "exp_id_base": "ens3_nested",
+  "fold": 0,
+  "n_folds": 5,
+  "members": [
+    "cv_mmbert_r5",
+    "cv_qlora_r5",
+    "cv_qwen3_8b_5shot"
+  ],
+  "weights": [
+    0.4,
+    0.4,
+    0.2
+  ],
+  "cost": 17,
+  "seed": 42,
+  "dry_run_limit": null,
+  "history": [],
+  "best_epoch": null,
+  "best": {},
+  "config": {
+    "members": [
+      "cv_mmbert_r5",
+      "cv_qlora_r5",
+      "cv_qwen3_8b_5shot"
+    ],
+    "combination": "weighted mean; weights for fold K chosen on the other folds (grid step 0.1); deploy weights chosen on all folds",
+    "weights_by_fold": {
+      "0": [
+        0.4,
+        0.4,
+        0.2
+      ],
+      "1": [
+        0.1,
+        0.8,
+        0.1
+      ],
+      "2": [
+        0.3,
+        0.6,
+        0.1
+      ]
+    },
+    "deploy_weights": [
+      0.4,
+      0.4,
+      0.2
+    ]
+  },
+  "recipe": {},
+  "oof_file": "results/predictions/cv/ens3_nested_fold0.csv"
+}

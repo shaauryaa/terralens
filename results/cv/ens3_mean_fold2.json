@@ -1,0 +1,35 @@
+{
+  "experiment_id": "ens3_mean_fold2",
+  "timestamp": "2026-12-02T21:44:37+00:00",
+  "kind": "cv_fold",
+  "model_kind": "ensemble",
+  "exp_id_base": "ens3_mean",
+  "fold": 2,
+  "n_folds": 5,
+  "members": [
+    "cv_mmbert_r5",
+    "cv_qlora_r5",
+    "cv_qwen3_8b_5shot"
+  ],
+  "weights": [
+    0.3333,
+    0.3333,
+    0.3333
+  ],
+  "cost": 17,
+  "seed": 42,
+  "dry_run_limit": null,
+  "history": [],
+  "best_epoch": null,
+  "best": {},
+  "config": {
+    "members": [
+      "cv_mmbert_r5",
+      "cv_qlora_r5",
+      "cv_qwen3_8b_5shot"
+    ],
+    "combination": "equal-weight mean of probabilities"
+  },
+  "recipe": {},
+  "oof_file": "results/predictions/cv/ens3_mean_fold2.csv"
+}

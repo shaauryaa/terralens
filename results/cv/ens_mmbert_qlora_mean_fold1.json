@@ -1,0 +1,32 @@
+{
+  "experiment_id": "ens_mmbert_qlora_mean_fold1",
+  "timestamp": "2026-12-02T21:44:30+00:00",
+  "kind": "cv_fold",
+  "model_kind": "ensemble",
+  "exp_id_base": "ens_mmbert_qlora_mean",
+  "fold": 1,
+  "n_folds": 5,
+  "members": [
+    "cv_mmbert_r5",
+    "cv_qlora_r5"
+  ],
+  "weights": [
+    0.5,
+    0.5
+  ],
+  "cost": 11,
+  "seed": 42,
+  "dry_run_limit": null,
+  "history": [],
+  "best_epoch": null,
+  "best": {},
+  "config": {
+    "members": [
+      "cv_mmbert_r5",
+      "cv_qlora_r5"
+    ],
+    "combination": "equal-weight mean of probabilities"
+  },
+  "recipe": {},
+  "oof_file": "results/predictions/cv/ens_mmbert_qlora_mean_fold1.csv"
+}

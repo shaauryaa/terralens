@@ -1,0 +1,149 @@
+{
+  "experiment_id": "cv_qwen3_8b_5shot_fold4",
+  "timestamp": "2026-12-02T14:27:16+00:00",
+  "kind": "cv_fold",
+  "model_kind": "llm_prompt",
+  "exp_id_base": "cv_qwen3_8b_5shot",
+  "fold": 4,
+  "n_folds": 5,
+  "cv_folds_file": "data/splits/cv_folds.csv",
+  "config": {
+    "shots": 5,
+    "shot_quota": {
+      "Favour": 2,
+      "Against": 2,
+      "None": 1
+    },
+    "max_shot_tokens": 40,
+    "max_new_tokens": 8,
+    "batch_size": 8,
+    "load_in_4bit": true,
+    "compute_dtype": "float16",
+    "seed": 42,
+    "max_comment_chars": 600,
+    "n_boot": 1000,
+    "model_name": "Qwen/Qwen3-8B",
+    "cost": 6
+  },
+  "cost": 6,
+  "seed": 42,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "few_shot_ids": [
+    "Ugy_0B2eu4P-u-e9d6t4AaABAg",
+    "UgyNyqzgEV7w448pR1R4AaABAg",
+    "UgzOcj59C0qqlbahka94AaABAg",
+    "UgxL9MIOi0PoFfo8S5F4AaABAg.A2qNE9o7EN-A2qXONbWaEc",
+    "Ugwq3-r4vapJftQ8wlx4AaABAg"
+  ],
+  "few_shot_labels": [
+    "Favour",
+    "Against",
+    "None",
+    "Favour",
+    "Against"
+  ],
+  "probabilities": "one-hot of the parsed label (label-token probabilities are not recorded)",
+  "history": [],
+  "best_epoch": null,
+  "best": {},
+  "data": {
+    "val_fold": 612,
+    "train_part": 2675
+  },
+  "parse_failures": 0,
+  "seconds_model_load": 24.0,
+  "seconds": 431.1,
+  "metrics": {
+    "n": 612,
+    "macro_f1": 0.6145,
+    "against_f1": 0.2381,
+    "accuracy": 0.8366,
+    "per_class": {
+      "Favour": {
+        "precision": 0.712,
+        "recall": 0.7008,
+        "f1": 0.7063,
+        "support": 127
+      },
+      "Against": {
+        "precision": 0.1667,
+        "recall": 0.4167,
+        "f1": 0.2381,
+        "support": 12
+      },
+      "None": {
+        "precision": 0.9147,
+        "recall": 0.8837,
+        "f1": 0.8989,
+        "support": 473
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          89,
+          5,
+          33
+        ],
+        [
+          1,
+          5,
+          6
+        ],
+        [
+          35,
+          20,
+          418
+        ]
+      ]
+    },
+    "ci95": null,
+    "by_lang": {
+      "bn": {
+        "n": 236,
+        "macro_f1": 0.6239,
+        "against_f1": 0.3636
+      },
+      "hi": {
+        "n": 376,
+        "macro_f1": 0.6042,
+        "against_f1": 0.1935
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 182,
+        "macro_f1": 0.6431,
+        "against_f1": 0.4
+      },
+      "devanagari": {
+        "n": 153,
+        "macro_f1": 0.6597,
+        "against_f1": 0.3333
+      },
+      "latin": {
+        "n": 263,
+        "macro_f1": 0.5187,
+        "against_f1": 0.0
+      },
+      "mixed": {
+        "n": 14,
+        "macro_f1": 1.0,
+        "against_f1": 1.0
+      }
+    }
+  },
+  "oof_file": "results/predictions/cv/cv_qwen3_8b_5shot_fold4.csv"
+}
