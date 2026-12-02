@@ -58,6 +58,7 @@ CAP_STEP = 50
 KERNEL_BUDGET = 690  # scripts/kaggle_jobs.py --budget-minutes default (Kaggle stops a session at 12 h)
 QPIP = ["transformers>=4.56", "peft>=0.13", "bitsandbytes>=0.45", "accelerate>=1.0", "emoji", "regex", "pyyaml", "ftfy"]
 STAGE_A_IDS = [f"cv_mmbert_{r}" for r in RECIPES]
+FINAL_SEEDS = [42, 43, 44]
 
 
 def _load(path: Path) -> dict:
@@ -276,6 +277,19 @@ def plan(recipe_arg: str | None = None) -> dict:
         jobs.append(job("final", "final", [], est, "test check, then final fit of the selected system; estimate = "
                         f"QLoRA with recipe {rc}, 2 epochs (an mmBERT final fit takes ~10 min)", available=False,
                         needs="results/cv/selection_final.json (aggregate every CV run first)"))
+    # Scoped final: mmBERT with the Stage A recipe (the free CPU host can only serve an encoder in time),
+    # test check once with seed 42, then fits on all labelled comments with seeds 42, 43 and 44
+    if best:
+        exp_a = f"cv_mmbert_{best}"
+        fa = final_spec(exp_a, _load(RES / "cv" / f"{exp_a}_summary.json"))
+        base = f"python scripts/final_fit.py {fa['flags']} --epochs {fa['epochs']:g}"
+        cmds = [f"{base} --seed 42 --mode test-check"] + [
+            f"{base} --seed {s} --mode all --save-model-dir outputs/models" for s in FINAL_SEEDS]
+        one = final_minutes(sp, "mmbert", best, fa["cap"], fa["epochs"]) - OVERHEAD_KERNEL
+        jobs.append(job(f"final-mmbert-{best}", "final", cmds, OVERHEAD_KERNEL + one * (1 + len(FINAL_SEEDS)) / 2,
+                        f"test check (seed 42), then final fits of {exp_a} with seeds "
+                        f"{', '.join(map(str, FINAL_SEEDS))} ({fa['epochs']:g} epochs)",
+                        include=[f"results/cv/{exp_a}_summary.json"]))
     total = sum(j["estimated_gpu_minutes"] for j in jobs)
     opt = [
         job("cv-c-gemma", "C", ["python -m terralens.models.llm_prompt --config configs/cv_gemma3_12b_0shot.yaml "

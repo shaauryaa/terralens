@@ -207,7 +207,8 @@ def test_launch_plan_order_budget_and_commands():
     plan = _load("cv_plan")
     pl = plan.plan(None)
     names = [j["name"] for j in pl["jobs"]]
-    assert names == ["stage0-safety", "cv-a", "cv-c", "cv-b-r0", "cv-b-best", "final"]
+    assert names[:6] == ["stage0-safety", "cv-a", "cv-c", "cv-b-r0", "cv-b-best", "final"]
+    assert names[6:] in ([], [f"final-mmbert-{pl['best_recipe']}"])
     s0 = pl["jobs"][0]
     assert s0["available"] and "--safety-net" in s0["cmds"][0] and "--mode all" in s0["cmds"][0]
     assert "--epochs 3 " in s0["cmds"][0]  # best epoch of results/e2_mmbert.json
@@ -232,6 +233,28 @@ def test_launch_plan_with_a_known_recipe_caps_the_command():
     assert j["available"] and j["folds"] == [0, 1, 2]
     assert f"--extra-max-rows {j['extra_max_rows']}" in j["cmds"][0]
     assert "--recipe-from configs/cv_mmbert_r3.yaml" in j["cmds"][0]
+
+
+def test_scoped_mmbert_final_job_has_test_check_then_three_seeds():
+    plan = _load("cv_plan")
+    pl = plan.plan("r5") if (ROOT / "results/cv/cv_mmbert_r5_summary.json").exists() else None
+    if pl is None:
+        pytest.skip("no cv_mmbert_r5 summary")
+    j = next(x for x in pl["jobs"] if x["name"] == "final-mmbert-r5")
+    assert j["available"] and j["include"] == ["results/cv/cv_mmbert_r5_summary.json"]
+    assert "--seed 42 --mode test-check" in j["cmds"][0]
+    assert [c.split("--seed ")[1].split()[0] for c in j["cmds"][1:]] == ["42", "43", "44"]
+    assert all("--mode all --save-model-dir outputs/models" in c for c in j["cmds"][1:])
+
+
+def test_final_fit_names_model_folders_per_seed(monkeypatch):
+    ff = _load("final_fit")
+    seen = []
+    monkeypatch.setattr(ff, "train_final", lambda cfg, *a, **k: seen.append(cfg["exp_suffix"]))
+    for seed in (42, 43):
+        ff.main(["--config", "configs/cv_mmbert_r5.yaml", "--mode", "all", "--epochs", "1", "--seed", str(seed)])
+    ff.main(["--config", "configs/cv_mmbert_r5.yaml", "--mode", "test-check", "--epochs", "1", "--seed", "43"])
+    assert seen == ["", "_s43", ""]
 
 
 def test_final_spec_maps_selected_runs_to_final_fit_flags():

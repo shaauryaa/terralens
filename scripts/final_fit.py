@@ -66,8 +66,10 @@ def main(argv=None) -> None:
     cfg = apply_cli_recipe(load_config(args.config, {"model_name": args.model, "seed": args.seed}), args.recipe_from)
     if args.extra_max_rows is not None:
         cfg["extra_max_rows"] = args.extra_max_rows
+    if args.mode == "all" and int(cfg["seed"]) != 42:
+        cfg["exp_suffix"] = f"_s{cfg['seed']}"  # one model folder per seed, named as in CV (cv_mmbert_r5_s43)
     if args.safety_net:
-        cfg["exp_suffix"] = "_safetynet"
+        cfg["exp_suffix"] = cfg.get("exp_suffix", "") + "_safetynet"
     if args.limit:
         cfg["n_boot"] = 50
     exp_id = resolve_exp_id(cfg)
