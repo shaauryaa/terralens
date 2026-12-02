@@ -1,0 +1,24 @@
+# CV Stage A, mmBERT-base, data recipe R5: all extra data except the Kaggle "Anti" tweets (source_dataset kaggle_climate_sentiment, label Against,
+# and their romanised copies); GWSD, SemEval, ClimateStance, synthetic and the other Kaggle rows kept, all classes.
+# 5-fold video-grouped CV on train + val (data/splits/cv_folds.csv); run with --fold 0..4.
+exp_id: cv_mmbert_r5
+recipe: r5
+model_name: jhu-clsp/mmBERT-base
+max_length: 128
+lr: 2.0e-5
+batch_size: 32
+grad_accum: 1
+epochs: 5                      # maximum; early stopping on validation-fold Macro F1
+early_stopping_patience: 1
+eval_every: 1.0
+warmup_ratio: 0.1
+weight_decay: 0.01
+fp16: true
+class_weighted: true
+seed: 42
+cost: 1
+extra_train:
+  - data/processed/translated.csv
+  - data/processed/romanised.csv
+  - data/processed/synthetic.csv
+extra_exclude: ["kaggle_climate_sentiment:Against"]

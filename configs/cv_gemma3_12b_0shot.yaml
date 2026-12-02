@@ -1,0 +1,11 @@
+# CV Stage C (optional): prompted Gemma 3 12B instruct (ungated 4-bit mirror), 0-shot. Slow: about 3,700 s per
+# 1,000 comments on a T4. OOF predictions for every comment of the train + val pool.
+exp_id: cv_gemma3_12b_0shot
+model_name: unsloth/gemma-3-12b-it-bnb-4bit
+shots: 0
+load_in_4bit: true
+compute_dtype: float32
+batch_size: 4
+max_new_tokens: 8
+seed: 42
+cost: 8

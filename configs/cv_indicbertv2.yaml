@@ -1,0 +1,19 @@
+# CV Stage A (optional): IndicBERT v2 with the best Stage-A recipe.
+# Run with --recipe-from configs/cv_mmbert_r<k>.yaml --fold 0..4 (exp_id becomes cv_indicbertv2_r<k>).
+exp_id: cv_indicbertv2_{recipe}
+recipe: r0
+model_name: ai4bharat/IndicBERTv2-MLM-only
+max_length: 128
+lr: 2.0e-5
+batch_size: 32
+grad_accum: 1
+epochs: 5
+early_stopping_patience: 1
+eval_every: 1.0
+warmup_ratio: 0.1
+weight_decay: 0.01
+fp16: true
+class_weighted: true
+seed: 42
+cost: 1
+extra_train: []

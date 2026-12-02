@@ -1,0 +1,19 @@
+# CV Stage A, mmBERT-base, data recipe R0: Source A only (control).
+# 5-fold video-grouped CV on train + val (data/splits/cv_folds.csv); run with --fold 0..4.
+exp_id: cv_mmbert_r0
+recipe: r0
+model_name: jhu-clsp/mmBERT-base
+max_length: 128
+lr: 2.0e-5
+batch_size: 32
+grad_accum: 1
+epochs: 5                      # maximum; early stopping on validation-fold Macro F1
+early_stopping_patience: 1
+eval_every: 1.0
+warmup_ratio: 0.1
+weight_decay: 0.01
+fp16: true
+class_weighted: true
+seed: 42
+cost: 0
+extra_train: []

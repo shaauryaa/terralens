@@ -1,0 +1,162 @@
+{
+  "experiment_id": "cv_folds",
+  "script": "scripts/make_cv_folds.py",
+  "timestamp": "2026-12-02T00:04:05+00:00",
+  "seed": 42,
+  "config": {
+    "n_folds": 5,
+    "min_against": 10,
+    "seeds_allowed": [
+      42,
+      61
+    ],
+    "group": "video_id",
+    "stratify": "label x lang",
+    "pool": "train_ids.txt + val_ids.txt",
+    "test_used": false
+  },
+  "rule": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed), group=video_id, stratify=label x lang; first seed in 42-61 where every fold has both languages, >= 10 Against, and >= 1 Bengali video with Against (required only when the pool has >= 5 such videos)",
+  "bengali_rule_applied": true,
+  "pool": {
+    "n": 3287,
+    "videos": 54,
+    "bn_against_videos": 7,
+    "label": {
+      "None": 2550,
+      "Favour": 658,
+      "Against": 79
+    }
+  },
+  "seeds_tried": [
+    {
+      "seed": 42,
+      "ok": true,
+      "against_per_fold": [
+        24,
+        15,
+        16,
+        12,
+        12
+      ],
+      "bn_against_videos_per_fold": [
+        1,
+        1,
+        3,
+        1,
+        1
+      ]
+    }
+  ],
+  "folds": {
+    "0": {
+      "n": 616,
+      "videos": 8,
+      "label": {
+        "Favour": 131,
+        "Against": 24,
+        "None": 461
+      },
+      "by_lang": {
+        "hi": {
+          "Favour": 110,
+          "Against": 13,
+          "None": 236
+        },
+        "bn": {
+          "Favour": 21,
+          "Against": 11,
+          "None": 225
+        }
+      },
+      "bn_against_videos": 1
+    },
+    "1": {
+      "n": 717,
+      "videos": 11,
+      "label": {
+        "Favour": 148,
+        "Against": 15,
+        "None": 554
+      },
+      "by_lang": {
+        "hi": {
+          "Favour": 100,
+          "Against": 8,
+          "None": 349
+        },
+        "bn": {
+          "Favour": 48,
+          "Against": 7,
+          "None": 205
+        }
+      },
+      "bn_against_videos": 1
+    },
+    "2": {
+      "n": 699,
+      "videos": 12,
+      "label": {
+        "Favour": 135,
+        "Against": 16,
+        "None": 548
+      },
+      "by_lang": {
+        "hi": {
+          "Favour": 99,
+          "Against": 9,
+          "None": 336
+        },
+        "bn": {
+          "Favour": 36,
+          "Against": 7,
+          "None": 212
+        }
+      },
+      "bn_against_videos": 3
+    },
+    "3": {
+      "n": 643,
+      "videos": 11,
+      "label": {
+        "Favour": 117,
+        "Against": 12,
+        "None": 514
+      },
+      "by_lang": {
+        "hi": {
+          "Favour": 96,
+          "Against": 9,
+          "None": 309
+        },
+        "bn": {
+          "Favour": 21,
+          "Against": 3,
+          "None": 205
+        }
+      },
+      "bn_against_videos": 1
+    },
+    "4": {
+      "n": 612,
+      "videos": 12,
+      "label": {
+        "Favour": 127,
+        "Against": 12,
+        "None": 473
+      },
+      "by_lang": {
+        "hi": {
+          "Favour": 105,
+          "Against": 10,
+          "None": 261
+        },
+        "bn": {
+          "Favour": 22,
+          "Against": 2,
+          "None": 212
+        }
+      },
+      "bn_against_videos": 1
+    }
+  }
+}

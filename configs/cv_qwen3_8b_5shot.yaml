@@ -1,0 +1,12 @@
+# CV Stage C: prompted Qwen/Qwen3-8B, 5-shot, examples drawn from the training folds of each fold only.
+# OOF predictions for every comment of the train + val pool (python -m terralens.models.llm_prompt --cv-folds ...).
+exp_id: cv_qwen3_8b_5shot
+model_name: Qwen/Qwen3-8B
+shots: 5
+shot_quota: {Favour: 2, Against: 2, None: 1}
+load_in_4bit: true
+compute_dtype: float16
+batch_size: 8
+max_new_tokens: 8
+seed: 42
+cost: 6

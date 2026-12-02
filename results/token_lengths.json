@@ -1,0 +1,43 @@
+{
+  "experiment_id": "token_lengths",
+  "script": "scripts/token_lengths.py",
+  "seed": null,
+  "timestamp": "2026-12-02T00:24:11+00:00",
+  "config": {
+    "tokenizer": "Qwen/Qwen3-8B",
+    "pool": "train + val (cv_folds.csv)",
+    "n": 3287,
+    "prompt_reserve": 40,
+    "dry_run_limit": null
+  },
+  "comment_tokens_percentiles": {
+    "50": 42.0,
+    "75": 80.0,
+    "90": 143.0,
+    "95": 211.7,
+    "99": 481.0
+  },
+  "comment_tokens_max": 3036,
+  "by_max_length": {
+    "128": {
+      "comment_budget": 88,
+      "share_truncated": 0.2227,
+      "mean_input_tokens": 78.9
+    },
+    "160": {
+      "comment_budget": 120,
+      "share_truncated": 0.1348,
+      "mean_input_tokens": 84.4
+    },
+    "192": {
+      "comment_budget": 152,
+      "share_truncated": 0.0925,
+      "mean_input_tokens": 88.0
+    },
+    "256": {
+      "comment_budget": 216,
+      "share_truncated": 0.045,
+      "mean_input_tokens": 92.2
+    }
+  }
+}

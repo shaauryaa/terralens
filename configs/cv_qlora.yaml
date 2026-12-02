@@ -1,0 +1,27 @@
+# CV Stage B: QLoRA (PEFT) on Qwen3-4B as a 3-way sequence classifier (4-bit base, LoRA r=16).
+# R0 by default; the best Stage-A recipe with --recipe-from configs/cv_mmbert_r<k>.yaml (exp_id cv_qlora_r<k>).
+# max_length 192: 95th percentile of comment length is 212 Qwen3 tokens; 160 truncates 13.5% of comments, 192
+# truncates 9.3% (results/token_lengths.json). Up to 2 epochs, evaluated every half epoch, patience 1.
+exp_id: cv_qlora_{recipe}
+recipe: r0
+model_name: Qwen/Qwen3-4B
+max_length: 192
+lr: 2.0e-4
+batch_size: 8
+grad_accum: 4
+eval_batch_size: 32
+epochs: 2
+eval_every: 0.5
+early_stopping_patience: 1
+warmup_ratio: 0.1
+weight_decay: 0.0
+fp16: true
+class_weighted: true
+seed: 42
+cost: 10
+qlora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  gradient_checkpointing: true
+extra_train: []

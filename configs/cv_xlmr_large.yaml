@@ -1,0 +1,20 @@
+# CV Stage A (optional): XLM-R large with the best Stage-A recipe (T4, fp16, batch 16 x 2 accumulation).
+# Run with --recipe-from configs/cv_mmbert_r<k>.yaml --fold 0..4 (exp_id becomes cv_xlmr_large_r<k>).
+exp_id: cv_xlmr_large_{recipe}
+recipe: r0
+model_name: FacebookAI/xlm-roberta-large
+max_length: 128
+lr: 1.0e-5
+batch_size: 16
+grad_accum: 2
+eval_batch_size: 64
+epochs: 5
+early_stopping_patience: 1
+eval_every: 1.0
+warmup_ratio: 0.1
+weight_decay: 0.01
+fp16: true
+class_weighted: true
+seed: 42
+cost: 3
+extra_train: []

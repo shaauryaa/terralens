@@ -1,0 +1,24 @@
+# CV Stage A, mmBERT-base, data recipe R4: two-stage: 1 epoch on the extra data (B + C + D) only, then fine-tune on Source A only with the normal
+# early stopping.
+# 5-fold video-grouped CV on train + val (data/splits/cv_folds.csv); run with --fold 0..4.
+exp_id: cv_mmbert_r4
+recipe: r4
+model_name: jhu-clsp/mmBERT-base
+max_length: 128
+lr: 2.0e-5
+batch_size: 32
+grad_accum: 1
+epochs: 5                      # maximum; early stopping on validation-fold Macro F1
+early_stopping_patience: 1
+eval_every: 1.0
+warmup_ratio: 0.1
+weight_decay: 0.01
+fp16: true
+class_weighted: true
+seed: 42
+cost: 2
+extra_train:
+  - data/processed/translated.csv
+  - data/processed/romanised.csv
+  - data/processed/synthetic.csv
+two_stage_epochs: 1

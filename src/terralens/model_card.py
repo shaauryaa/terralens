@@ -11,6 +11,8 @@
     offsets          per-label logit offsets; null in every saved model (validation-tuned offsets made test worse
                      in 9 of 13 runs), only applied by prediction when asked explicitly
     training_data    sources and row counts
+    training_note    free text; for a final model trained on all labelled data it says so and that its metrics
+                     come from cross-validation and the single test check (``reported_metrics``)
     seed, exp_id, results_file, val_metrics, git_commit, git_dirty, created, environment
 """
 
@@ -80,7 +82,11 @@ def build_card(cfg: dict, exp_id: str, payload: dict | None = None, result_path:
         "text_transform": TEXT_TRANSFORM_VERSION,
         "offsets": None,
         "training_data": {
-            "sources": ["data/processed/source_a.csv (train split)"] + list(cfg.get("extra_train") or []),
+            "sources": [f"data/processed/source_a.csv ({payload.get('source_a_desc') or 'train split'})"]
+                       + list(cfg.get("extra_train") or []),
+            "recipe": {k: cfg.get(k) for k in ("recipe", "extra_exclude", "extra_only_labels", "extra_caps",
+                                                "extra_priority", "extra_weight", "class_weights_from",
+                                                "two_stage_epochs") if cfg.get(k) not in (None, [], {}, 0)} or None,
             "rows": data.get("train"),
             "rows_by_source": data.get("train_by_source"),
             "rows_by_label": data.get("train_label"),
@@ -92,6 +98,8 @@ def build_card(cfg: dict, exp_id: str, payload: dict | None = None, result_path:
         "results_file": result_file,
         "best_epoch": payload.get("best_epoch"),
         "val_metrics": _val_summary(payload.get("val")),
+        "training_note": payload.get("training_note"),
+        "reported_metrics": payload.get("reported_metrics"),
         "qlora": cfg.get("qlora"),
         "git_commit": commit,
         "git_dirty": dirty,
@@ -175,18 +183,33 @@ def render_hub_readme(card: dict) -> str:
         f"- Logit offsets: {'none' if card_offsets(card) is None else card['offsets']}",
         f"- Seed: {card.get('seed')}; git commit: `{card.get('git_commit')}`",
         "",
-        "## Validation metrics",
-        "",
-        "Validation = real YouTube comments from held-out videos (video-grouped split).",
-        "",
-        "| Metric | Value |",
-        "|---|---:|",
-        f"| n | {_fmt(vm.get('n'))} |",
-        f"| Macro F1 | {_fmt(vm.get('macro_f1'))} |",
-        f"| Against F1 | {_fmt(vm.get('against_f1'))} |",
-        f"| Accuracy | {_fmt(vm.get('accuracy'))} |",
     ]
-    lines += [f"| F1 {lab} | {_fmt(pcf.get(lab))} |" for lab in card["labels"]]
+    if card.get("training_note"):
+        lines += ["## How this model was trained", "", card["training_note"], ""]
+    rm = card.get("reported_metrics") or {}
+    if rm:
+        cv, tc = rm.get("cv") or {}, rm.get("test_check") or {}
+        cv_file = cv.get("file", "not run yet")
+        lines += ["## Reported metrics", "",
+                  "| Estimate | Macro F1 | Source |", "|---|---:|---|",
+                  f"| 5-fold CV, pooled out-of-fold | {_fmt(cv.get('pooled_macro_f1'))} | {cv_file} |",
+                  f"| 5-fold CV, balanced class mix | {_fmt(cv.get('balanced_prior_macro_f1'))} | {cv_file} |",
+                  f"| Test check (train + val fit, scored once) | {_fmt(tc.get('macro_f1'))} | "
+                  f"{tc.get('file', 'not run yet')} |", ""]
+    if vm:
+        lines += [
+            "## Validation metrics",
+            "",
+            "Validation = real YouTube comments from held-out videos (video-grouped split).",
+            "",
+            "| Metric | Value |",
+            "|---|---:|",
+            f"| n | {_fmt(vm.get('n'))} |",
+            f"| Macro F1 | {_fmt(vm.get('macro_f1'))} |",
+            f"| Against F1 | {_fmt(vm.get('against_f1'))} |",
+            f"| Accuracy | {_fmt(vm.get('accuracy'))} |",
+        ]
+        lines += [f"| F1 {lab} | {_fmt(pcf.get(lab))} |" for lab in card["labels"]]
     lines += [
         "",
         "## Training data",

@@ -7,14 +7,21 @@ Answers with no label are mapped to None and counted (``parse_failures``).
 
 No model that was an annotator (Claude, Gemini, gpt-oss) is used here.
 
+CV mode (``--cv-folds``): predictions for every comment of the train + val pool, fold by fold; few-shot examples for
+fold K are drawn only from the other folds (its training part). The model only returns a label, so the OOF
+"probabilities" are one-hot (label-token probabilities are not recorded). The test split is never loaded.
+
 Outputs
     results/<exp_id>.json                        config, few-shot ids, parse failures, val + test metrics
     results/predictions/<exp_id>_{val,test}.csv  ids, gold, prediction, raw answer (no comment text)
+    results/cv/<exp_id>_fold<K>.json             CV mode: few-shot ids, parse failures, fold metrics
+    results/predictions/cv/<exp_id>_fold<K>.csv  CV mode: id, video_id, fold, gold, pred, prob_<label> (one-hot)
 
 Usage:
     python -m terralens.models.llm_prompt --config configs/e1_qwen3_8b_0shot.yaml
     python -m terralens.models.llm_prompt --config configs/e1_qwen3_8b_5shot.yaml --limit 16 \\
         --model hf-internal-testing/tiny-random-LlamaForCausalLM --no-4bit      # CPU dry run
+    python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --cv-folds data/splits/cv_folds.csv
 """
 
 from __future__ import annotations
@@ -197,6 +204,59 @@ def run(cfg: dict, limit: int | None = None, results_dir: Path | None = None) ->
     return payload
 
 
+def run_cv(cfg: dict, cv_path, folds=None, limit: int | None = None, results_dir: Path | None = None) -> dict:
+    """OOF predictions on the CV pool; shots for fold K come from the other folds only."""
+    import torch
+
+    from terralens.cv import load_cv_pool, one_hot, write_oof
+    from terralens.evaluate import metrics_json
+
+    torch.manual_seed(cfg["seed"])
+    pool = load_cv_pool(cv_path)
+    folds = sorted(set(pool["fold"])) if folds is None else list(folds)
+    t0 = time.time()
+    tok, model = load_model(cfg)
+    load_s = time.time() - t0
+    rd = Path(results_dir) if results_dir else (ROOT / "outputs" / "dryrun" if limit else ROOT / "results")
+    exp_id = cfg["exp_id"]
+    out = {}
+    for k in folds:
+        train_part = pool[pool["fold"] != k]
+        df = pool[pool["fold"] == k].reset_index(drop=True)
+        if limit:
+            df = df.sample(min(limit, len(df)), random_state=42).reset_index(drop=True)
+        shots = (choose_shots(train_part, cfg["shot_quota"], cfg["max_shot_tokens"], cfg["seed"])
+                 if cfg["shots"] else None)
+        if shots is not None and set(shots["id"]) & set(pool.loc[pool["fold"] == k, "id"]):
+            raise AssertionError("a few-shot example comes from the validation fold")
+        prompts = [render(tok, build_messages(t, shots, cfg["max_comment_chars"])) for t in df["text"]]
+        t1 = time.time()
+        answers = generate(tok, model, prompts, cfg["max_new_tokens"], cfg["batch_size"])
+        parsed = [parse_label(a) for a in answers]
+        pred = [q if q is not None else "None" for q in parsed]
+        oof_path = write_oof(rd / "predictions" / "cv" / f"{exp_id}_fold{k}.csv", df, k, pred, one_hot(pred))
+        payload = {"kind": "cv_fold", "model_kind": "llm_prompt", "exp_id_base": exp_id, "fold": int(k),
+                   "n_folds": int(pool["fold"].max()) + 1, "cv_folds_file": Path(cv_path).as_posix(),
+                   "config": {kk: v for kk, v in cfg.items() if kk != "exp_id"}, "cost": cfg.get("cost"),
+                   "seed": cfg["seed"], "dry_run_limit": limit, "environment": environment(),
+                   "few_shot_ids": [] if shots is None else shots["id"].tolist(),
+                   "few_shot_labels": [] if shots is None else shots["label"].tolist(),
+                   "probabilities": "one-hot of the parsed label (label-token probabilities are not recorded)",
+                   "history": [], "best_epoch": None, "best": {},
+                   "data": {"val_fold": len(df), "train_part": len(train_part)},
+                   "parse_failures": int(sum(q is None for q in parsed)),
+                   "seconds_model_load": round(load_s, 1), "seconds": round(time.time() - t1, 1),
+                   "metrics": metrics_json(df["label"], pred, {"lang": df["lang"], "script": df["script"]},
+                                           n_boot=0, seed=cfg["seed"]),
+                   "oof_file": (oof_path.relative_to(ROOT).as_posix() if oof_path.resolve().is_relative_to(ROOT)
+                                else str(oof_path))}
+        path = write_result(f"{exp_id}_fold{k}", payload, rd / "cv")
+        out[int(k)] = payload
+        print(f"[{exp_id} fold {k}] n={len(df)} macroF1={payload['metrics']['macro_f1']} "
+              f"parse failures={payload['parse_failures']} -> {path}", flush=True)
+    return out
+
+
 def load_config(path, overrides=None) -> dict:
     cfg = dict(DEFAULTS)
     cfg.update(yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {})
@@ -211,6 +271,8 @@ def main(argv=None) -> None:
     p.add_argument("--no-4bit", action="store_true")
     p.add_argument("--limit", type=int, default=None, help="dry run: N rows per split; writes to outputs/dryrun/")
     p.add_argument("--results-dir", default=None)
+    p.add_argument("--cv-folds", default=None, help="CV mode: OOF predictions on the train + val pool (no test)")
+    p.add_argument("--folds", nargs="*", type=int, default=None, help="CV mode: only these folds (default all)")
     args = p.parse_args(argv)
     cfg = load_config(args.config, {"model_name": args.model})
     if args.no_4bit:
@@ -218,7 +280,10 @@ def main(argv=None) -> None:
         cfg["compute_dtype"] = "float32"
     if args.limit:
         cfg["n_boot"] = 50
-    run(cfg, args.limit, args.results_dir)
+    if args.cv_folds:
+        run_cv(cfg, args.cv_folds, args.folds, args.limit, args.results_dir)
+    else:
+        run(cfg, args.limit, args.results_dir)
 
 
 if __name__ == "__main__":
