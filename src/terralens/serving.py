@@ -231,6 +231,31 @@ def predict_upload(predictor, data: bytes, filename: str | None, group_id: int =
     return run_checked(predictor, src, group_id=group_id)
 
 
+def run_job_file(predictor, src: Path, group_id: int = 11, progress=None, llm=None) -> tuple[Path, dict]:
+    """``run_checked``; with an LLM client, the hybrid rule (local model first, then the LLM vote, fixed weights).
+
+    The output file stays Id,label only. The summary gets an ``llm`` block: provider(s), rows sent, rows labelled by
+    the LLM, rows that kept the local label, requests, labels changed by the vote and why the LLM stopped early.
+    """
+    if llm is None:
+        out, summary = run_checked(predictor, src, group_id=group_id, progress=progress)
+        summary["llm"] = None
+        return out, summary
+    from terralens.llm_api import HybridPredictor
+
+    hybrid = HybridPredictor(predictor, llm)
+    out, summary = run_checked(hybrid, src, group_id=group_id, progress=progress)
+    rep = hybrid.last_report or {}
+    summary["llm"] = {k: rep.get(k) for k in ("providers", "local_weight", "rows", "rows_labelled", "rows_local_only",
+                                              "labels_changed_by_llm", "requests", "by_provider", "stopped",
+                                              "seconds")}
+    summary["llm"]["errors"] = len(rep.get("errors") or [])
+    if rep.get("rows_local_only"):
+        summary["warnings"].append(f"{rep['rows_local_only']} rows kept the local model's label (LLM vote not "
+                                   f"available for them)")
+    return out, summary
+
+
 # ------------------------------------------------------------------------------------------------ background jobs
 
 
@@ -245,11 +270,13 @@ class JobQueue:
     """
 
     def __init__(self, get_predictor, max_rows: int = MAX_ROWS, keep_seconds: float = 6 * 3600,
-                 root: str | Path | None = None):
+                 root: str | Path | None = None, llm=None):
         import threading
         from collections import deque
 
         self.get_predictor, self.max_rows, self.keep_seconds = get_predictor, max_rows, keep_seconds
+        # Optional LLM vote (terralens.llm_api.LLMClient): file jobs then use the hybrid rule, see run_job_file.
+        self.llm = llm
         self.root = Path(root) if root is not None else Path(tempfile.mkdtemp(prefix="terralens_jobs_"))
         self.root.mkdir(parents=True, exist_ok=True)
         self.jobs: dict[str, dict] = {}
@@ -330,9 +357,8 @@ class JobQueue:
                 job = self.jobs[self.order[0]]
                 job["status"], job["started"] = "running", time.time()
             try:
-                predictor = self.get_predictor()
-                out, summary = run_checked(predictor, job["src"], group_id=job["group_id"],
-                                           progress=self._progress(job))
+                out, summary = run_job_file(self.get_predictor(), job["src"], job["group_id"],
+                                            progress=self._progress(job), llm=self.llm)
                 result = {"status": "done", "output": out, "summary": summary, "rows_done": job["rows_total"]}
             except RequestError as e:
                 result = {"status": "error", "error": str(e)}

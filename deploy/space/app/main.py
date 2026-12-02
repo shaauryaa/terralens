@@ -6,12 +6,18 @@ loads; ``/api/health`` reports ``"ready": true`` only after loading. The device 
 GPU is visible, where a QLoRA model loads in 4-bit; else CPU), or forced with ``TERRALENS_DEVICE``; CPU threads come
 from ``TERRALENS_THREADS`` (default: every core).
 
+Hybrid system: when ``GEMINI_API_KEY`` and/or ``GROQ_API_KEY`` are set (Space secrets), file jobs combine the local
+model with an LLM vote by a fixed rule (0.7 x local probabilities + 0.3 x one-hot LLM label, see
+``terralens.llm_api``); rows the LLM does not answer keep the local label, so the local model is the fallback.
+Classify (one comment) always uses the local model only.
+
 Every prediction goes through ``terralens.serving``, which uses the same code as ``python -m terralens.predict``, so
 the downloaded ``output_<group_id>.csv`` is identical to the command-line file and passes the same Id checks.
 
 Endpoints:
     GET  /                          the web page (static/index.html)
-    GET  /api/health                status (loading / ok / error), ready, model name, device, version, labels
+    GET  /api/health                status (loading / ok / error), ready, model name, device, version, labels,
+                                    llm ("available" / "not configured")
     GET  /api/model                 model card summary (training data, recorded metrics)
     POST /api/classify              JSON {"text": "...", "explain": true} -> label, probabilities, word importances
     POST /api/predict-file          multipart: file (input.csv or .xlsx with columns Id, text), group_id (default
@@ -77,8 +83,17 @@ def load_from_env(device: str) -> object:
 
 
 def create_app(predictor=None, max_rows: int = MAX_ROWS, sync_max_rows: int = SYNC_MAX_ROWS,
-               jobs_dir: str | Path | None = None) -> FastAPI:
-    """Build the app. Pass ``predictor`` to skip loading from ``TERRALENS_MODEL`` (tests)."""
+               jobs_dir: str | Path | None = None, llm="env") -> FastAPI:
+    """Build the app. Pass ``predictor`` to skip loading from ``TERRALENS_MODEL`` (tests).
+
+    ``llm``: an LLM client for the hybrid vote on file jobs, None for the local model only, or "env" (default):
+    read the keys from the environment (``client_from_env``) when the model comes from ``TERRALENS_MODEL``, and
+    no LLM when a ``predictor`` is passed in.
+    """
+    if llm == "env":
+        from terralens.llm_api import client_from_env
+
+        llm = client_from_env() if predictor is None else None
     state = {"predictor": predictor, "error": None, "load_seconds": None, "device": None, "threads": None}
     loaded = threading.Event()
     if predictor is not None:
@@ -102,7 +117,7 @@ def create_app(predictor=None, max_rows: int = MAX_ROWS, sync_max_rows: int = SY
             raise RuntimeError("the model is not loaded: " + (state["error"] or "unknown error"))
         return state["predictor"]
 
-    jobs = JobQueue(job_predictor, max_rows=max_rows, root=jobs_dir)
+    jobs = JobQueue(job_predictor, max_rows=max_rows, root=jobs_dir, llm=llm)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -130,7 +145,9 @@ def create_app(predictor=None, max_rows: int = MAX_ROWS, sync_max_rows: int = SY
                 "device": state["device"] or str(getattr(p, "device", "")) or None, "cpu_threads": state["threads"],
                 "version": __version__, "labels": list(LABELS), "max_rows": max_rows,
                 "sync_max_rows": sync_max_rows, "load_seconds": state["load_seconds"], "error": state["error"],
-                "has_figure": any(f.is_file() for f in FIGURE_CANDIDATES)}
+                "has_figure": any(f.is_file() for f in FIGURE_CANDIDATES),
+                "llm": "available" if llm is not None else "not configured",
+                "llm_providers": llm.describe() if llm is not None else []}
         return JSONResponse(body, status_code=200 if status == "ok" else 503)
 
     @app.get("/api/model")

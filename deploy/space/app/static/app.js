@@ -211,6 +211,7 @@ function renderSummary(summary, blob) {
     : "";
   const items = [["Rows", fmtInt(summary.rows)], ["Runtime", `${Number(summary.seconds).toFixed(1)} s`]];
   for (const lab of LABELS) items.push([lab, fmtInt((summary.label_counts || {})[lab] || 0)]);
+  if (summary.llm) items.push(["LLM vote", `${fmtInt(summary.llm.rows_labelled || 0)} of ${fmtInt(summary.llm.rows || 0)} rows`]);
   for (const [k, v] of items) {
     const div = document.createElement("div");
     div.innerHTML = "<dt></dt><dd></dd>";

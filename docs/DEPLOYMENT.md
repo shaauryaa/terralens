@@ -76,6 +76,25 @@ Open http://127.0.0.1:7860. With Docker: `docker build -t terralens outputs/spac
   polls short status requests, a long job never hits a request timeout.
 - Word importances are leave-one-word-out occlusion on the predicted class (first 60 words), an explanation aid only.
 
+## Hybrid: fine-tuned model + LLM vote (optional)
+
+When the Space has the secret `GEMINI_API_KEY` (and/or `GROQ_API_KEY` as the fallback provider), file jobs use the
+hybrid rule in `src/terralens/llm_api.py`: the fine-tuned model labels every row first, then the LLM labels the rows
+in batches of 20 with the labelling prompt, and the two are combined as 0.7 x model probabilities + 0.3 x one-hot LLM
+label (rule fixed in advance, not tuned on test). Rows the LLM does not answer (rate limit, outage, bad answer, the
+80-request budget or the time budget `TERRALENS_LLM_MAX_SECONDS`, default 360 s) keep the model's label, so the
+fine-tuned model alone is the automatic fallback. `output_11.csv` stays `Id,label`; the job summary reports how many
+rows used the LLM. `/api/health` shows `"llm": "available"` or `"not configured"`; `TERRALENS_LLM=off` disables it.
+Single-comment classification always uses the fine-tuned model only.
+
+1. Space settings -> Variables and secrets -> New secret: `GEMINI_API_KEY` (and `GROQ_API_KEY`). Never commit or
+   paste keys anywhere else.
+2. Restart the Space and check `/api/health`.
+
+Dependency risk: free-tier limits or an API outage reduce the vote to fewer rows (down to none); the file is still
+produced in time by the fine-tuned model. The measured effect on the test split is in `results/hybrid_test_check.json`
+(`python scripts/hybrid_test_check.py`, run once); Gemini also labelled the data, so its numbers are optimistic.
+
 ## Which model is hosted
 
 An mmBERT-sized encoder runs on the free CPU Space at roughly 4 minutes per 1,000 comments (estimated from laptop

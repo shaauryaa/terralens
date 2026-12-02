@@ -115,6 +115,7 @@
           <h3>Model</h3>
           <dl class="kv" id="model-info"><dt>Status</dt><dd>loading…</dd></dl>
           <p class="hint">Scores are read from the model card written at training time; nothing is computed here.</p>
+          <p class="hint">File predictions: when an LLM API key is configured, the fine-tuned model is combined with an LLM vote by a fixed rule (0.7 &times; model probabilities + 0.3 &times; the LLM&rsquo;s label). Rows the LLM does not answer keep the fine-tuned model&rsquo;s label, so the model alone is the fallback. Single comments use the fine-tuned model only.</p>
         </div>
       </div>
       <figure class="figure" id="figure" hidden>

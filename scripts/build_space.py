@@ -27,8 +27,10 @@ SPACE_SRC = ROOT / "deploy" / "space"
 PKG_SRC = ROOT / "src" / "terralens"
 FIGURE = ROOT / "docs" / "figures" / "architecture.png"
 # Every module the web app imports at prediction time (checked by tests/test_space_app.py).
-MODULES = ["__init__.py", "inference.py", "language.py", "model_card.py", "model_inputs.py", "predict.py",
-           "preprocess.py", "serving.py"]
+MODULES = ["__init__.py", "inference.py", "language.py", "llm_api.py", "model_card.py", "model_inputs.py",
+           "predict.py", "preprocess.py", "serving.py"]
+# The LLM vote uses the labelling prompt (class definitions, ten-rule guideline, output format).
+LLM_PROMPT = ROOT / "annotation" / "prompts" / "compact_system.md"
 TOP_FILES = ["Dockerfile", "README.md", "requirements.txt"]
 
 
@@ -39,6 +41,7 @@ def plan(out: Path) -> list[tuple[Path, Path]]:
     pairs += [(p, out / "app" / p.relative_to(app_src)) for p in sorted(app_src.rglob("*"))
               if p.is_file() and "__pycache__" not in p.parts]
     pairs += [(PKG_SRC / m, out / "terralens" / m) for m in MODULES]
+    pairs.append((LLM_PROMPT, out / "terralens" / "llm_system.md"))
     if FIGURE.is_file():
         pairs.append((FIGURE, out / "app" / "static" / "architecture.png"))
     return pairs
