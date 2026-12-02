@@ -7,6 +7,9 @@ The block sits between the markers ``<!-- results:start -->`` and ``<!-- results
        selection_stage_a.json). Planned systems without a summary file are shown as "pending".
     2. Test check of the selected system (results/final_test_check.json), scored once; "pending" until it exists.
     3. The earlier fixed-split comparison (results/e0_* to e4_*.json): validation and test Macro F1.
+    4. Delivery checks (results/delivery_check_*.json from scripts/check_delivery.py): Id preservation on the
+       adversarial 1,000-row mock file (objective O6) and LOCAL CPU timings of the command line and the web app's
+       /api/predict-file (a proxy for O7; the hosted app's timing is shown as "not measured yet").
 
 Usage:
     python scripts/make_readme_tables.py
@@ -119,6 +122,21 @@ def fixed_rows(results: Path) -> list[list[str]]:
     return rows
 
 
+def delivery_rows(results: Path) -> list[list[str]]:
+    rows = []
+    for path in sorted(results.glob("delivery_check_*.json")):
+        d = read(path) or {}
+        cli, app = d.get("cli") or {}, d.get("app_local") or {}
+        if not cli or not app:
+            continue
+        ok = "yes" if d.get("o6_met") else "no"
+        rows.append([f"`{(d.get('config') or {}).get('model', path.stem)}`", str(cli.get("rows_in", PENDING)),
+                     f"{d.get('o6_ids_preserved_pct', PENDING)}% ({ok})",
+                     "yes" if app.get("identical_to_cli_file") else "no",
+                     f"{cli.get('seconds', PENDING)} s", f"{app.get('seconds', PENDING)} s", "not measured yet"])
+    return rows
+
+
 def table(head: list[str], rows: list[list[str]], right_from: int) -> list[str]:
     align = ["---" if i < right_from else "---:" for i in range(len(head))]
     return ["| " + " | ".join(head) + " |", "| " + " | ".join(align) + " |"] + ["| " + " | ".join(r) + " |" for r in rows]
@@ -141,6 +159,15 @@ def build_block(results: Path = RESULTS, limit: int | None = None) -> str:
     lines += ["", "**Earlier fixed-split comparison** (train / val / test split; models chosen on validation; full "
               "tables in [reports/results.md](reports/results.md)):", ""]
     lines += table(["Exp", "System", "Val Macro F1", "Test Macro F1 [95% CI]", "Test Against F1"], fixed_rows(results), 2)
+    delivery = delivery_rows(results)
+    if delivery:
+        lines += ["", "**Delivery checks** on the adversarial 1,000-row mock file (odd and duplicated Ids, empty "
+                  "comments; `scripts/check_delivery.py`). Timings are LOCAL laptop CPU timings with the model already "
+                  "loaded, not the hosted app. No accuracy is shown: the mock comments can be in the model's "
+                  "training data.", ""]
+        lines += table(["Model", "Rows", "Ids kept exactly, in order (O6)", "Web app file = command-line file",
+                        "Command line, local CPU", "Web app /api/predict-file, local CPU", "Hosted app (O7)"],
+                       delivery, 1)
     lines += ["", END]
     return "\n".join(lines)
 

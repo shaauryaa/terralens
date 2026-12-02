@@ -53,3 +53,13 @@ def test_replace_block_keeps_surroundings():
     assert mrt.replace_block(text, f"{mrt.START}new{mrt.END}") == f"intro\n{mrt.START}new{mrt.END}\noutro\n"
     with pytest.raises(ValueError):
         mrt.replace_block("no markers", "x")
+
+
+def test_delivery_rows(tmp_path):
+    assert "Delivery checks" not in mrt.build_block(tmp_path)
+    _write(tmp_path / "delivery_check_m.json",
+           {"config": {"model": "outputs/models/m"}, "o6_met": True, "o6_ids_preserved_pct": 100.0,
+            "cli": {"rows_in": 1000, "seconds": 120.5},
+            "app_local": {"seconds": 118.2, "identical_to_cli_file": True}})
+    block = mrt.build_block(tmp_path)
+    assert "| `outputs/models/m` | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | not measured yet |" in block

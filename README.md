@@ -56,6 +56,12 @@ Selected system: `cv_mmbert_r5`.
 | E3 | mmBERT + B + romanised + synthetic | 0.674 | 0.561 [0.504, 0.626] | 0.143 |
 | E4 | QLoRA Qwen3-4B | 0.687 | 0.678 [0.598, 0.742] | 0.419 |
 
+**Delivery checks** on the adversarial 1,000-row mock file (odd and duplicated Ids, empty comments; `scripts/check_delivery.py`). Timings are LOCAL laptop CPU timings with the model already loaded, not the hosted app. No accuracy is shown: the mock comments can be in the model's training data.
+
+| Model | Rows | Ids kept exactly, in order (O6) | Web app file = command-line file | Command line, local CPU | Web app /api/predict-file, local CPU | Hosted app (O7) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `outputs/models/cv_mmbert_r0_safetynet` | 1000 | 100.0% (yes) | yes | 62.4 s | 63.2 s | not measured yet |
+
 <!-- results:end -->
 
 ## 2. Hosted demo

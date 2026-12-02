@@ -7,5 +7,8 @@ code runs from the command line:
 Because the hidden-set file is scored by Id, the predictor reads Ids as strings and writes them back unchanged,
 in input order, with duplicates kept and empty comments predicted as None; it re-reads the written file and
 deletes it if the row count, the Id sequence, the header or any label fails a check. Every model folder carries a
-model card that records the text transform version, which prediction checks before loading. The hosted timing
-(O7) is not measured yet.
+model card that records the text transform version, which prediction checks before loading. On the adversarial 1,000-row mock file
+(odd and duplicated Ids, empty comments), the command line and the web-app upload both returned all 1,000 Ids
+exactly and in order, and the two output files were byte-identical (O6; checked with the safety-net model, to be
+rechecked with the final model). On a laptop CPU with the model already loaded, the upload path took 63\,s for
+1,000 comments; this is a local proxy only, and the hosted timing (O7) is not measured yet.

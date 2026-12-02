@@ -105,6 +105,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 7.4 | `scripts/push_to_hub.py` | saved model folder with `model_card.json`, `HF_TOKEN` | Uploads the model to a Hugging Face Hub model repo; writes the Hub README from the card | Hub model repo |
 | 7.5 | `scripts/make_mock_input.py` | `source_a.csv` test rows, raw comments | Mock final-evaluation file (500 Hindi + 500 Bengali, awkward Ids, empty texts, BOM) to rehearse the submission path | `outputs/mock/input.csv`, `outputs/mock/gold.csv` |
 | 7.6 | `scripts/score_predictions.py` | `output_11.csv`, gold file | Checks the Id sequence and scores Macro F1, Against F1, accuracy, per class and per language | terminal output |
+| 7.7 | `scripts/check_delivery.py` | saved model folder, `outputs/mock/input.csv` (+ `gold.csv` Ids) | Runs the command-line path and the web app's `/api/predict-file` (TestClient) with one loaded model; checks Ids exactly and in order, header, BOM, labels, app file = CLI file; local CPU timings (objectives O6, O7 proxy) | `results/delivery_check_<model>.json` |
 
 ## Library modules (`src/terralens/`)
 
