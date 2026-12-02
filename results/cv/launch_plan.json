@@ -2,10 +2,95 @@
   "experiment_id": "launch_plan",
   "script": "scripts/cv_plan.py",
   "seed": null,
-  "timestamp": "2026-12-02T00:45:51+00:00",
+  "timestamp": "2026-12-02T01:02:22+00:00",
   "note": "all minutes are estimated, not measured",
-  "best_recipe": "<K>",
-  "best_recipe_source": "not known yet: run Stage A and aggregate first (placeholder <K>)",
+  "best_recipe": null,
+  "best_recipe_source": "not known yet: aggregate Stage A first",
+  "stage_b_limit_minutes": 240,
+  "total_target_minutes": 600,
+  "stage_b_by_recipe": {
+    "r0": {
+      "recipe": "r0",
+      "folds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "extra_max_rows": null,
+      "minutes": 215,
+      "steps": []
+    },
+    "r1": {
+      "recipe": "r1",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "extra_max_rows": null,
+      "minutes": 187,
+      "steps": [
+        "5 folds ~310 min > 240: use folds 0-2 (~187 min)"
+      ]
+    },
+    "r2": {
+      "recipe": "r2",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "extra_max_rows": null,
+      "minutes": 153,
+      "steps": [
+        "5 folds ~253 min > 240: use folds 0-2 (~153 min)"
+      ]
+    },
+    "r3": {
+      "recipe": "r3",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "extra_max_rows": 2850,
+      "minutes": 239,
+      "steps": [
+        "5 folds ~935 min > 240: use folds 0-2 (~562 min)",
+        "3 folds still ~562 min: cap extra rows at 2850 (of up to 11392; stratified by label x source_dataset, seed 42) -> ~239 min"
+      ]
+    },
+    "r4": {
+      "recipe": "r4",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "extra_max_rows": 5750,
+      "minutes": 240,
+      "steps": [
+        "5 folds ~575 min > 240: use folds 0-2 (~346 min)",
+        "3 folds still ~346 min: cap extra rows at 5750 (of up to 11392; stratified by label x source_dataset, seed 42) -> ~240 min"
+      ]
+    },
+    "r5": {
+      "recipe": "r5",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "extra_max_rows": 2850,
+      "minutes": 239,
+      "steps": [
+        "5 folds ~636 min > 240: use folds 0-2 (~383 min)",
+        "3 folds still ~383 min: cap extra rows at 2850 (of up to 6669; stratified by label x source_dataset, seed 42) -> ~239 min"
+      ]
+    }
+  },
   "speeds_seconds_per_row": {
     "mmbert": 0.01371,
     "indicbertv2": 0.00857,
@@ -31,15 +116,43 @@
   },
   "order": [
     "dataset",
+    "stage0-safety",
     "cv-a",
     "cv-c",
     "cv-b-r0",
-    "cv-b-<K>"
+    "cv-b-best",
+    "final"
   ],
   "jobs": [
     {
+      "name": "stage0-safety",
+      "stage": "0",
+      "cmds": [
+        "python scripts/final_fit.py --config configs/cv_mmbert_r0.yaml --mode all --epochs 3 --safety-net --save-model-dir outputs/models"
+      ],
+      "folds": null,
+      "pip": null,
+      "include": [],
+      "estimated_gpu_minutes": 9,
+      "estimated_gpu_minutes_worst": null,
+      "note": "Stage 0: safety-net mmBERT R0 on all 3825 labelled comments, 3 epochs (best epoch of results/e2_mmbert.json); saved as outputs/models/cv_mmbert_r0_safetynet",
+      "available": true,
+      "needs": null,
+      "push": "python scripts/kaggle_jobs.py push-plan --job stage0-safety",
+      "push_expanded": "python scripts/kaggle_jobs.py push --name stage0-safety --cmd \"python scripts/final_fit.py --config configs/cv_mmbert_r0.yaml --mode all --epochs 3 --safety-net --save-model-dir outputs/models\"",
+      "fetch": "python scripts/kaggle_jobs.py fetch --name stage0-safety"
+    },
+    {
       "name": "cv-a",
-      "push": "python scripts/kaggle_jobs.py push --name cv-a --folds 0 1 2 3 4 --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r0.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r1.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r2.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r3.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r4.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r5.yaml --fold {fold}\"",
+      "stage": "A",
+      "cmds": [
+        "python -m terralens.models.encoder --config configs/cv_mmbert_r0.yaml --fold {fold}",
+        "python -m terralens.models.encoder --config configs/cv_mmbert_r1.yaml --fold {fold}",
+        "python -m terralens.models.encoder --config configs/cv_mmbert_r2.yaml --fold {fold}",
+        "python -m terralens.models.encoder --config configs/cv_mmbert_r3.yaml --fold {fold}",
+        "python -m terralens.models.encoder --config configs/cv_mmbert_r4.yaml --fold {fold}",
+        "python -m terralens.models.encoder --config configs/cv_mmbert_r5.yaml --fold {fold}"
+      ],
       "folds": [
         0,
         1,
@@ -47,9 +160,16 @@
         3,
         4
       ],
+      "pip": null,
+      "include": [],
       "estimated_gpu_minutes": 227,
       "estimated_gpu_minutes_worst": 268,
-      "note": "Stage A: mmBERT-base, recipes R0-R5, 5 folds each (30 runs), seed 42",
+      "note": "Stage A: mmBERT-base, recipes R0-R5, 5 folds each (30 runs)",
+      "available": true,
+      "needs": null,
+      "push": "python scripts/kaggle_jobs.py push-plan --job cv-a",
+      "push_expanded": "python scripts/kaggle_jobs.py push --name cv-a --folds 0 1 2 3 4 --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r0.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r1.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r2.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r3.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r4.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r5.yaml --fold {fold}\"",
+      "fetch": "python scripts/kaggle_jobs.py fetch --name cv-a",
       "per_recipe_minutes": {
         "r0": [
           20,
@@ -75,21 +195,42 @@
           50,
           60
         ]
-      },
-      "stage": "A"
+      }
     },
     {
       "name": "cv-c",
-      "push": "python scripts/kaggle_jobs.py push --name cv-c --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_0shot.yaml --cv-folds data/splits/cv_folds.csv\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --cv-folds data/splits/cv_folds.csv\"",
+      "stage": "C",
+      "cmds": [
+        "python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_0shot.yaml --cv-folds data/splits/cv_folds.csv",
+        "python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --cv-folds data/splits/cv_folds.csv"
+      ],
       "folds": null,
+      "pip": [
+        "transformers>=4.56",
+        "peft>=0.13",
+        "bitsandbytes>=0.45",
+        "accelerate>=1.0",
+        "emoji",
+        "regex",
+        "pyyaml",
+        "ftfy"
+      ],
+      "include": [],
       "estimated_gpu_minutes": 79,
       "estimated_gpu_minutes_worst": null,
-      "note": "Stage C: prompted Qwen3-8B 0-shot and 5-shot over the whole pool (3287 comments)",
-      "stage": "C"
+      "note": "Stage C: prompted Qwen3-8B 0-shot and 5-shot over the CV pool (3287 comments)",
+      "available": true,
+      "needs": null,
+      "push": "python scripts/kaggle_jobs.py push-plan --job cv-c",
+      "push_expanded": "python scripts/kaggle_jobs.py push --name cv-c --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_0shot.yaml --cv-folds data/splits/cv_folds.csv\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --cv-folds data/splits/cv_folds.csv\"",
+      "fetch": "python scripts/kaggle_jobs.py fetch --name cv-c"
     },
     {
       "name": "cv-b-r0",
-      "push": "python scripts/kaggle_jobs.py push --name cv-b-r0 --folds 0 1 2 3 4 --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.encoder --config configs/cv_qlora.yaml --fold {fold}\"",
+      "stage": "B",
+      "cmds": [
+        "python -m terralens.models.encoder --config configs/cv_qlora.yaml --fold {fold}"
+      ],
       "folds": [
         0,
         1,
@@ -97,78 +238,88 @@
         3,
         4
       ],
+      "pip": [
+        "transformers>=4.56",
+        "peft>=0.13",
+        "bitsandbytes>=0.45",
+        "accelerate>=1.0",
+        "emoji",
+        "regex",
+        "pyyaml",
+        "ftfy"
+      ],
+      "include": [],
       "estimated_gpu_minutes": 215,
       "estimated_gpu_minutes_worst": null,
       "note": "Stage B: QLoRA Qwen3-4B, R0, max_length 192",
-      "stage": "B"
+      "available": true,
+      "needs": null,
+      "push": "python scripts/kaggle_jobs.py push-plan --job cv-b-r0",
+      "push_expanded": "python scripts/kaggle_jobs.py push --name cv-b-r0 --folds 0 1 2 3 4 --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.encoder --config configs/cv_qlora.yaml --fold {fold}\"",
+      "fetch": "python scripts/kaggle_jobs.py fetch --name cv-b-r0",
+      "budget_steps": []
     },
     {
-      "name": "cv-b-<K>",
-      "push": "python scripts/kaggle_jobs.py push --name cv-b-<K> --folds 0 1 2 3 4 --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.encoder --config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_<K>.yaml --fold {fold}\"",
-      "folds": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "estimated_gpu_minutes": 215,
+      "name": "cv-b-best",
+      "stage": "B",
+      "cmds": [],
+      "folds": null,
+      "pip": null,
+      "include": [],
+      "estimated_gpu_minutes": 240,
       "estimated_gpu_minutes_worst": null,
-      "note": "Stage B: QLoRA Qwen3-4B, best Stage-A recipe <K> (estimated with R0 rows until the recipe is known; see stage_b_minutes_per_recipe)",
-      "stage": "B"
+      "note": "Stage B: QLoRA with the best Stage-A recipe; estimate = the most expensive recipe after the 240-minute rule",
+      "available": false,
+      "needs": "results/cv/selection_stage_a.json (aggregate Stage A first)",
+      "push": "python scripts/kaggle_jobs.py push-plan --job cv-b-best",
+      "push_expanded": null,
+      "fetch": "python scripts/kaggle_jobs.py fetch --name cv-b-best"
+    },
+    {
+      "name": "final",
+      "stage": "final",
+      "cmds": [],
+      "folds": null,
+      "pip": null,
+      "include": [],
+      "estimated_gpu_minutes": 178,
+      "estimated_gpu_minutes_worst": null,
+      "note": "test check, then final fit of the selected system; estimate = QLoRA with recipe r4, 2 epochs (an mmBERT final fit takes ~10 min)",
+      "available": false,
+      "needs": "results/cv/selection_final.json (aggregate every CV run first)",
+      "push": "python scripts/kaggle_jobs.py push-plan --job final",
+      "push_expanded": null,
+      "fetch": "python scripts/kaggle_jobs.py fetch --name final"
     }
   ],
-  "stage_b_minutes_per_recipe": {
-    "r0": 215,
-    "r1": 310,
-    "r2": 253,
-    "r3": 935,
-    "r4": 575,
-    "r5": 636
-  },
-  "stage_b_three_fold_variant": {
-    "folds": [
-      0,
-      1,
-      2
-    ],
-    "estimated_gpu_minutes_by_recipe": {
-      "r0": 130,
-      "r1": 187,
-      "r2": 153,
-      "r3": 562,
-      "r4": 346,
-      "r5": 383
-    },
-    "how": "push the Stage B jobs with --folds 0 1 2 instead of 0 1 2 3 4; aggregate_cv compares runs on their common comments (3 of 5 folds) and then asks for 3 of 3 fold wins"
-  },
   "optional_jobs": [
     {
-      "name": "cv-a-opt",
-      "push": "python scripts/kaggle_jobs.py push --name cv-a-opt --folds 0 1 2 3 4 --cmd \"python -m terralens.models.encoder --config configs/cv_indicbertv2.yaml --recipe-from configs/cv_mmbert_<K>.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_xlmr_large.yaml --recipe-from configs/cv_mmbert_<K>.yaml --fold {fold}\"",
-      "folds": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "estimated_gpu_minutes": 51,
-      "estimated_gpu_minutes_worst": null,
-      "note": "optional Stage A: IndicBERT v2 and XLM-R large with the best recipe (XLM-R large speed assumed)"
-    },
-    {
       "name": "cv-c-gemma",
-      "push": "python scripts/kaggle_jobs.py push --name cv-c-gemma --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_gemma3_12b_0shot.yaml --cv-folds data/splits/cv_folds.csv\"",
+      "stage": "C",
+      "cmds": [
+        "python -m terralens.models.llm_prompt --config configs/cv_gemma3_12b_0shot.yaml --cv-folds data/splits/cv_folds.csv"
+      ],
       "folds": null,
+      "pip": [
+        "transformers>=4.56",
+        "peft>=0.13",
+        "bitsandbytes>=0.45",
+        "accelerate>=1.0",
+        "emoji",
+        "regex",
+        "pyyaml",
+        "ftfy"
+      ],
+      "include": [],
       "estimated_gpu_minutes": 210,
       "estimated_gpu_minutes_worst": null,
-      "note": "optional Stage C: Gemma 3 12B 0-shot (slow)"
+      "note": "optional: Gemma 3 12B 0-shot (slow)",
+      "available": true,
+      "needs": null,
+      "push": "python scripts/kaggle_jobs.py push-plan --job cv-c-gemma",
+      "push_expanded": "python scripts/kaggle_jobs.py push --name cv-c-gemma --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_gemma3_12b_0shot.yaml --cv-folds data/splits/cv_folds.csv\"",
+      "fetch": "python scripts/kaggle_jobs.py fetch --name cv-c-gemma"
     }
   ],
-  "total_estimated_gpu_minutes": 736,
-  "qlora_mean_fold_rows": {
-    "r0": 2630,
-    "<K>": 2630
-  }
+  "total_estimated_gpu_minutes": 948
 }

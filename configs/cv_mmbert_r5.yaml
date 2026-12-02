@@ -22,3 +22,5 @@ extra_train:
   - data/processed/romanised.csv
   - data/processed/synthetic.csv
 extra_exclude: ["kaggle_climate_sentiment:Against"]
+class_weights_from: all        # deliberate: extra Against share is moderate (~11% of training rows), so
+                               # weights over all rows stay close to the data; R1-R3 use Source A weights

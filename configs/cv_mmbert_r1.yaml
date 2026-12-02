@@ -1,5 +1,6 @@
 # CV Stage A, mmBERT-base, data recipe R1: per-class caps on the extra data: at most 1,500 extra rows, class mix 25 Favour / 10 Against / 65 None
-# (375 / 150 / 975 rows, random sample within each class).
+# (375 / 150 / 975 rows). Within a class, GWSD, SemEval, ClimateStance and synthetic rows are drawn first, the
+# Kaggle tweets last. Class weights from Source A rows only, as in R0.
 # 5-fold video-grouped CV on train + val (data/splits/cv_folds.csv); run with --fold 0..4.
 exp_id: cv_mmbert_r1
 recipe: r1
@@ -22,3 +23,8 @@ extra_train:
   - data/processed/romanised.csv
   - data/processed/synthetic.csv
 extra_caps: {Favour: 375, Against: 150, None: 975}
+extra_priority:                # tiers: rows are drawn at random inside a tier, earlier tiers first
+  - [gwsd, semeval_climate, climatestance_gold, climatestance_reddit, synthetic]
+  - [youtube_romanised]        # romanised copies of training-fold comments (not named in the recipe)
+  - [kaggle_climate_sentiment]
+class_weights_from: youtube     # as R0, so the recipe changes only the data

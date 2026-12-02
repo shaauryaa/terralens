@@ -203,19 +203,53 @@ def test_fetch_copies_results_and_model_folders(kj, monkeypatch, tmp_path):
     assert not (repo / "outputs/models").exists()
 
 
-def test_launch_plan_commands_and_estimates():
+def test_launch_plan_order_budget_and_commands():
     plan = _load("cv_plan")
-    pl = plan.plan("r3")
+    pl = plan.plan(None)
     names = [j["name"] for j in pl["jobs"]]
-    assert names[:3] == ["cv-a", "cv-c", "cv-b-r0"] and all(n.startswith("cv-b-r3") for n in names[3:])
-    assert len(names) > 4  # R3 does not fit one 11.5 h kernel: split
+    assert names == ["stage0-safety", "cv-a", "cv-c", "cv-b-r0", "cv-b-best", "final"]
+    s0 = pl["jobs"][0]
+    assert s0["available"] and "--safety-net" in s0["cmds"][0] and "--mode all" in s0["cmds"][0]
+    assert "--epochs 3 " in s0["cmds"][0]  # best epoch of results/e2_mmbert.json
     for j in pl["jobs"]:
-        assert j["estimated_gpu_minutes"] > 0 and "\n" not in j["push"]
-        if "--pip" in j["push"]:
-            assert '"transformers>=4.56"' in j["push"]  # quoted: >= would be a shell redirect
-        assert j["estimated_gpu_minutes"] <= plan.KERNEL_BUDGET
-    a = pl["jobs"][0]
-    assert a["push"].count("--cmd") == 6 and "--folds 0 1 2 3 4" in a["push"]
-    assert pl["stage_b_three_fold_variant"] is not None
-    unknown = plan.plan(None)
-    assert unknown["best_recipe"] in ("<K>",) or (ROOT / "results/cv/selection_stage_a.json").exists()
+        assert j["push"] == f"python scripts/kaggle_jobs.py push-plan --job {j['name']}"
+        assert "<" not in j["push"] and j["estimated_gpu_minutes"] >= 0
+        if j["push_expanded"] and "--pip" in j["push_expanded"]:
+            assert '"transformers>=4.56"' in j["push_expanded"]  # quoted: >= would be a shell redirect
+    if not (ROOT / "results/cv/selection_stage_a.json").exists():
+        assert not pl["jobs"][4]["available"] and "selection_stage_a" in pl["jobs"][4]["needs"]
+    # Stage B rule: every recipe at most 240 GPU minutes; 3 folds first, then a cap on extra rows
+    for rc, v in pl["stage_b_by_recipe"].items():
+        assert v["minutes"] <= plan.STAGE_B_LIMIT
+    r3 = pl["stage_b_by_recipe"]["r3"]
+    assert r3["folds"] == [0, 1, 2] and r3["extra_max_rows"] is not None and len(r3["steps"]) == 2
+    assert pl["stage_b_by_recipe"]["r0"]["extra_max_rows"] is None
+
+
+def test_launch_plan_with_a_known_recipe_caps_the_command():
+    plan = _load("cv_plan")
+    j = next(x for x in plan.plan("r3")["jobs"] if x["name"] == "cv-b-best")
+    assert j["available"] and j["folds"] == [0, 1, 2]
+    assert f"--extra-max-rows {j['extra_max_rows']}" in j["cmds"][0]
+    assert "--recipe-from configs/cv_mmbert_r3.yaml" in j["cmds"][0]
+
+
+def test_final_spec_maps_selected_runs_to_final_fit_flags():
+    plan = _load("cv_plan")
+    fs = plan.final_spec("cv_qlora_r3", {"median_best_epoch": 1.5, "recipe": {"extra_max_rows": 2850}})
+    assert fs["flags"] == ("--config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_r3.yaml "
+                           "--extra-max-rows 2850") and fs["epochs"] == 1.5
+    assert plan.final_spec("cv_mmbert_r1", {"median_best_epoch": 3})["flags"] == "--config configs/cv_mmbert_r1.yaml"
+    assert plan.final_spec("cv_qlora_r0", {"median_best_epoch": 2})["flags"] == "--config configs/cv_qlora.yaml"
+    with pytest.raises(SystemExit, match="ensembles"):
+        plan.final_spec("ens3_nested", {"median_best_epoch": None})
+
+
+def test_push_plan_builds_job_args_and_refuses_unavailable_jobs(kj):
+    args = kj.plan_job_args("stage0-safety", limit=1)
+    assert args.name == "stage0-safety" and args.limit == 1 and "--safety-net" in args.cmd[0]
+    args = kj.plan_job_args("cv-a")
+    assert args.folds == [0, 1, 2, 3, 4] and len(kj.expand_commands(args.cmd, args.folds)) == 30
+    if not (ROOT / "results/cv/selection_stage_a.json").exists():
+        with pytest.raises(SystemExit, match="cannot be pushed yet"):
+            kj.plan_job_args("cv-b-best")

@@ -303,8 +303,60 @@ def test_train_final_test_check_scores_test_once(fake_pool, tmp_path):
 
     pool, p = fake_pool
     cfg = tiny_cfg(local_snapshot(TINY_ENCODER), [])
+    challenge = a_frame([f"ch{i}" for i in range(9)], [LABELS[i % 3] for i in range(9)])
+    challenge.to_csv(tmp_path / "challenge.csv", index=False)
+    cfg["final_extra_eval"] = {"challenge": str(tmp_path / "challenge.csv"), "test_noisy": str(tmp_path / "nope.csv")}
     payload = train_final(cfg, "test-check", 1, results_dir=tmp_path / "res")
     assert payload["data"]["source_a_rows"] == 32 and payload["test"]["n"] == 8
     assert payload["test"]["ci95_video"]["unit"] == "video" and "by_lang" in payload["test"]
+    assert payload["test"]["balanced_prior"]["draws"] == cfg["n_boot"] and 0 <= payload["test"]["balanced_prior"]["mean"] <= 1
+    ch = payload["extra_eval"]["challenge"]
+    assert ch["n"] == 9 and "macro_f1" in ch and "balanced_prior" in ch
+    assert payload["extra_eval"]["test_noisy"]["status"] == "file not found"
+    saved = json.loads((tmp_path / "res" / "final_test_check.json").read_text())
+    assert saved["extra_eval"]["challenge"]["n"] == 9 and "balanced_prior" in saved["test"]
     with pytest.raises(SystemExit, match="once"):
         train_final(cfg, "test-check", 1, results_dir=tmp_path / "res")
+
+
+def test_safety_net_model_card(fake_pool, tmp_path):
+    from conftest import TINY_ENCODER, local_snapshot
+
+    from terralens.models.encoder import train_final
+
+    cfg = tiny_cfg(local_snapshot(TINY_ENCODER), [])
+    cfg["exp_suffix"] = "_safetynet"
+    train_final(cfg, "all", 1, results_dir=tmp_path / "res", save_model_dir=str(tmp_path / "m"), role="safety_net")
+    card = json.loads((tmp_path / "m" / "cv_tiny_r9_safetynet" / "model_card.json").read_text())
+    assert card["role"] == "safety_net" and card["training_note"].startswith("SAFETY-NET MODEL, NOT THE SELECTED")
+    assert "SAFETY-NET MODEL" in (tmp_path / "m" / "cv_tiny_r9_safetynet" / "README.md").read_text(encoding="utf-8")
+
+
+def test_stratified_cap_on_extra_rows():
+    ex = big_extra(100)  # 6 datasets x 3 labels; kaggle and gwsd 100 per label, the others 40
+    out, rep = R.apply_recipe(ex, {"extra_max_rows": 250}, seed=7)
+    assert len(out) == 250 and rep["extra_max_rows"] == 250 and rep["rows_before_max_rows"] == len(ex)
+    share_in = ex.groupby(["label", "source_dataset"]).size() / len(ex)
+    share_out = out.groupby(["label", "source_dataset"]).size() / len(out)
+    assert (share_out - share_in).abs().max() < 0.01  # proportional to each label x source_dataset group
+    again, _ = R.apply_recipe(ex, {"extra_max_rows": 250}, seed=7)
+    assert again["id"].tolist() == out["id"].tolist()
+    same, rep = R.apply_recipe(ex, {"extra_max_rows": 10_000}, seed=7)
+    assert len(same) == len(ex) and "extra_max_rows" not in rep
+
+
+def test_class_weights_and_priority_in_recipe_configs():
+    cfg = {r: load_config(ROOT / "configs" / f"cv_mmbert_{r}.yaml") for r in ("r1", "r2", "r5")}
+    assert cfg["r1"]["class_weights_from"] == "youtube" and cfg["r2"]["class_weights_from"] == "youtube"
+    assert cfg["r5"]["class_weights_from"] == "all"
+    assert cfg["r1"]["extra_priority"] == cfg["r2"]["extra_priority"]
+    assert cfg["r1"]["extra_priority"][-1] == ["kaggle_climate_sentiment"]
+    out, _ = R.apply_recipe(big_extra(), cfg["r1"], seed=42)
+    assert (out.loc[out["label"] == "Against", "source_dataset"] != "kaggle_climate_sentiment").all()
+
+
+def test_extra_max_rows_survives_recipe_from_on_the_command_line():
+    from terralens.models.encoder import apply_cli_recipe
+
+    cfg = apply_cli_recipe({"exp_id": "q", "model_name": "m", "extra_train": []}, "configs/cv_mmbert_r3.yaml")
+    assert "extra_max_rows" not in cfg  # the CLI sets it after recipe_from (encoder.main, final_fit.main)

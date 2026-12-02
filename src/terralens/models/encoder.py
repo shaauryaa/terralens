@@ -76,6 +76,7 @@ DEFAULTS = {
     "eval_batch_size": 64,
     "n_boot": 1000,
     "extra_eval": {},
+    "final_extra_eval": {"challenge": "data/challenge/challenge.csv", "test_noisy": "data/processed/test_noisy.csv"},
     "exp_suffix": "",
 }
 
@@ -575,23 +576,27 @@ def train_fold(cfg: dict, fold: int, cv_path, limit: int | None = None, results_
 
 
 def train_final(cfg: dict, mode: str, epochs: float, limit: int | None = None, results_dir: Path | None = None,
-                save_model_dir: str | None = None, force: bool = False, cv_summary: str | None = None) -> dict:
+                save_model_dir: str | None = None, force: bool = False, cv_summary: str | None = None,
+                role: str = "final") -> dict:
     """Fixed-epoch fit without early stopping.
 
-    mode "test-check": train on train + val (+ extra data), score the untouched test split once.
+    mode "test-check": train on train + val (+ extra data), score the untouched test split once, plus the
+                       evaluation-only sets in ``cfg["final_extra_eval"]`` (challenge set, noisy test copy) when
+                       their files exist, and the balanced-prior Macro F1 (33/33/33 resampling, as in CV).
     mode "all":        train on ALL labelled Source A comments (train + val + test) (+ extra data); no scoring.
+    role "safety_net": a model trained before CV has chosen anything; its card says so.
     """
     import json
 
     from terralens.evaluate import metrics_json
     from terralens.recipes import build_training_data
-    from terralens.cv import video_bootstrap
+    from terralens.cv import balanced_prior_macro_f1, video_bootstrap
 
     if mode not in ("test-check", "all"):
         raise ValueError(f"mode must be test-check or all, got {mode!r}")
     set_seed(cfg["seed"])
     rd = Path(results_dir) if results_dir else (ROOT / "outputs" / "dryrun" if limit else ROOT / "results")
-    exp_id = resolve_exp_id(cfg)
+    exp_id = resolve_exp_id(cfg) + (cfg.get("exp_suffix") or "")
     out_json = rd / ("final_test_check.json" if mode == "test-check" else f"final_fit_{exp_id}.json")
     if mode == "test-check" and out_json.exists() and not force:
         raise SystemExit(f"{out_json} exists: the final system is scored on test once. Use --force only if the "
@@ -624,7 +629,7 @@ def train_final(cfg: dict, mode: str, epochs: float, limit: int | None = None, r
                       "balanced_prior_macro_f1": s.get("balanced_prior", {}).get("mean"),
                       "selection_score": s.get("selection_score"), "median_best_epoch": s.get("median_best_epoch")}
     payload = {
-        "kind": f"final_{mode.replace('-', '_')}", "exp_id_base": exp_id, "mode": mode,
+        "kind": f"final_{mode.replace('-', '_')}", "exp_id_base": exp_id, "mode": mode, "role": role,
         "config": {k: v for k, v in cfg.items() if k != "exp_id"}, "recipe": recipe_meta(cfg), "seed": cfg["seed"],
         "epochs": float(epochs), "schedule_epochs": schedule, "early_stopping": False, "offsets": None,
         "dry_run_limit": limit, "environment": environment(), "cv_reference": cv_ref,
@@ -640,10 +645,27 @@ def train_final(cfg: dict, mode: str, epochs: float, limit: int | None = None, r
                          n_boot=cfg["n_boot"], seed=cfg["seed"])
         m["ci95_video"] = video_bootstrap(test["label"], pred, test["video_id"].values,
                                           draws=cfg["n_boot"], seed=cfg["seed"])
+        m["balanced_prior"] = balanced_prior_macro_f1(test["label"].tolist(), pred, cfg["n_boot"], cfg["seed"])
         payload["test"] = m
         payload["note"] = "Only test scoring of the final system: fixed epochs from CV, no early stopping, no offsets."
         pdir = rd / "predictions"
         write_predictions(f"final_test_check_{exp_id}", "test", test, pred, logits, pdir)
+        # evaluation-only robustness sets (never used for any choice)
+        for name, rel in (cfg.get("final_extra_eval") or {}).items():
+            path_e = Path(rel) if Path(rel).is_absolute() else ROOT / rel
+            if not path_e.exists():
+                payload.setdefault("extra_eval", {})[name] = {"source": str(rel), "status": "file not found"}
+                print(f"  {name}: {rel} not found, skipped", flush=True)
+                continue
+            df_e = _sample(normalise_frame(pd.read_csv(path_e, dtype=str, keep_default_na=False)), limit)
+            logits_e = run.logits(df_e)
+            pred_e = predict_labels(logits_e)
+            me = metrics_json(df_e["label"], pred_e, {"lang": df_e["lang"], "script": df_e["script"]},
+                              n_boot=cfg["n_boot"], seed=cfg["seed"])
+            me["balanced_prior"] = balanced_prior_macro_f1(df_e["label"].tolist(), pred_e, cfg["n_boot"], cfg["seed"])
+            payload.setdefault("extra_eval", {})[name] = {"source": str(rel), **me}
+            write_predictions(f"final_test_check_{exp_id}", name, df_e, pred_e, logits_e, pdir)
+            print(f"  {name}: n={len(df_e)} macroF1={me['macro_f1']} againstF1={me['against_f1']}", flush=True)
         print(f"[final test-check {exp_id}] test macroF1={m['macro_f1']} againstF1={m['against_f1']} "
               f"by lang {m.get('by_lang')}", flush=True)
     payload["seconds_total"] = round(time.time() - t0, 1)
@@ -658,15 +680,21 @@ def train_final(cfg: dict, mode: str, epochs: float, limit: int | None = None, r
                                       "macro_f1": tc.get("test", {}).get("macro_f1"),
                                       "against_f1": tc.get("test", {}).get("against_f1"),
                                       "ci95": tc.get("test", {}).get("ci95")}
-        card_payload = {**payload, "val": None, "best_epoch": float(epochs),
-                        "training_note": ("Trained on ALL labelled Source A comments (train + val + test) plus the "
-                                          "recipe's extra data, for a fixed number of epochs chosen by CV, with no "
-                                          "early stopping and no logit offsets. No held-out data remains, so its "
-                                          "reported metrics come from 5-fold CV (out-of-fold) and from the single "
-                                          "test check of the same configuration trained on train + val.")
-                        if mode == "all" else
-                        ("Trained on train + val (+ extra data) for a fixed number of epochs chosen by CV; scored "
-                         "once on the untouched test split."),
+        if role == "safety_net":
+            note = ("SAFETY-NET MODEL, NOT THE SELECTED FINAL MODEL: trained before cross-validation chose a "
+                    "configuration, so hosting and prediction can be built and tested early. Trained on ALL labelled "
+                    "Source A comments (train + val + test) for a fixed number of epochs (the best epoch of an earlier "
+                    "validation run), with no early stopping and no logit offsets. Replace it with the final fit of "
+                    "the configuration chosen by CV.")
+        elif mode == "all":
+            note = ("Trained on ALL labelled Source A comments (train + val + test) plus the recipe's extra data, "
+                    "for a fixed number of epochs chosen by CV, with no early stopping and no logit offsets. No "
+                    "held-out data remains, so its reported metrics come from 5-fold CV (out-of-fold) and from the "
+                    "single test check of the same configuration trained on train + val.")
+        else:
+            note = ("Trained on train + val (+ extra data) for a fixed number of epochs chosen by CV; scored once "
+                    "on the untouched test split.")
+        card_payload = {**payload, "val": None, "best_epoch": float(epochs), "role": role, "training_note": note,
                         "reported_metrics": reported,
                         "source_a_desc": payload["data"]["source_a_splits"]}
         out = save_model_with_card(run.model, run.tok, Path(save_model_dir) / exp_id, cfg, exp_id, card_payload,
@@ -702,10 +730,14 @@ def main(argv=None) -> None:
     p.add_argument("--cv-folds", default="data/splits/cv_folds.csv", help="fold file (scripts/make_cv_folds.py)")
     p.add_argument("--recipe-from", default=None,
                    help="take the data-recipe keys (extra_*, class_weights_from, two_stage_epochs) from this config")
+    p.add_argument("--extra-max-rows", type=int, default=None,
+                   help="cap the extra rows (stratified by label x source_dataset); set by the GPU plan")
     args = p.parse_args(argv)
     cfg = load_config(args.config, {"seed": args.seed, "model_name": args.model, "epochs": args.epochs,
                                     "save_model_dir": args.save_model_dir, "exp_suffix": args.exp_suffix})
     cfg = apply_cli_recipe(cfg, args.recipe_from)
+    if args.extra_max_rows is not None:
+        cfg["extra_max_rows"] = args.extra_max_rows
     if args.extra_eval:
         cfg["extra_eval"] = dict(kv.split("=", 1) for kv in args.extra_eval)
     if args.limit:

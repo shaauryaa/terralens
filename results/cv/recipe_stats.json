@@ -1,7 +1,7 @@
 {
   "experiment_id": "recipe_stats",
   "script": "scripts/recipe_stats.py",
-  "timestamp": "2026-12-02T00:45:50+00:00",
+  "timestamp": "2026-12-02T00:58:41+00:00",
   "seed": 42,
   "config": {
     "configs": [
@@ -41,7 +41,22 @@
         "Against": 150,
         "None": 975
       },
-      "class_weights_from": "all",
+      "extra_priority": [
+        [
+          "gwsd",
+          "semeval_climate",
+          "climatestance_gold",
+          "climatestance_reddit",
+          "synthetic"
+        ],
+        [
+          "youtube_romanised"
+        ],
+        [
+          "kaggle_climate_sentiment"
+        ]
+      ],
+      "class_weights_from": "youtube",
       "two_stage_epochs": 0
     },
     "cv_mmbert_r2": {
@@ -72,7 +87,7 @@
           "kaggle_climate_sentiment"
         ]
       ],
-      "class_weights_from": "all",
+      "class_weights_from": "youtube",
       "two_stage_epochs": 0
     },
     "cv_mmbert_r3": {
@@ -126,6 +141,12 @@
         },
         "source_a_rows": 2671,
         "extra_rows": 0,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.689,
+          "Against": 16.188,
+          "None": 0.426
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 616,
@@ -172,6 +193,12 @@
         },
         "source_a_rows": 2570,
         "extra_rows": 0,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.68,
+          "Against": 13.385,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 717,
@@ -218,6 +245,12 @@
         },
         "source_a_rows": 2588,
         "extra_rows": 0,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.649,
+          "Against": 13.693,
+          "None": 0.431
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 699,
@@ -264,6 +297,12 @@
         },
         "source_a_rows": 2644,
         "extra_rows": 0,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.629,
+          "Against": 13.154,
+          "None": 0.433
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 643,
@@ -310,6 +349,12 @@
         },
         "source_a_rows": 2675,
         "extra_rows": 0,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.679,
+          "Against": 13.308,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 612,
@@ -358,6 +403,12 @@
         },
         "source_a_rows": 2671,
         "extra_rows": 1500,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.689,
+          "Against": 16.188,
+          "None": 0.426
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 616,
@@ -374,13 +425,11 @@
               "None": 975
             },
             "by_source_dataset": {
-              "kaggle_climate_sentiment": 747,
-              "gwsd": 494,
-              "youtube_romanised": 143,
-              "synthetic": 87,
-              "semeval_climate": 18,
-              "climatestance_gold": 7,
-              "climatestance_reddit": 4
+              "gwsd": 1195,
+              "synthetic": 199,
+              "climatestance_reddit": 43,
+              "semeval_climate": 42,
+              "climatestance_gold": 21
             }
           },
           "two_stage_epochs": 0,
@@ -420,6 +469,12 @@
         },
         "source_a_rows": 2570,
         "extra_rows": 1500,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.68,
+          "Against": 13.385,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 717,
@@ -436,13 +491,11 @@
               "None": 975
             },
             "by_source_dataset": {
-              "kaggle_climate_sentiment": 724,
-              "gwsd": 505,
-              "youtube_romanised": 145,
-              "synthetic": 91,
-              "semeval_climate": 18,
-              "climatestance_gold": 10,
-              "climatestance_reddit": 7
+              "gwsd": 1207,
+              "synthetic": 197,
+              "semeval_climate": 38,
+              "climatestance_reddit": 33,
+              "climatestance_gold": 25
             }
           },
           "two_stage_epochs": 0,
@@ -482,6 +535,12 @@
         },
         "source_a_rows": 2588,
         "extra_rows": 1500,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.649,
+          "Against": 13.693,
+          "None": 0.431
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 699,
@@ -498,13 +557,11 @@
               "None": 975
             },
             "by_source_dataset": {
-              "kaggle_climate_sentiment": 744,
-              "gwsd": 499,
-              "youtube_romanised": 140,
-              "synthetic": 86,
-              "semeval_climate": 18,
-              "climatestance_gold": 7,
-              "climatestance_reddit": 6
+              "gwsd": 1196,
+              "synthetic": 201,
+              "semeval_climate": 43,
+              "climatestance_reddit": 34,
+              "climatestance_gold": 26
             }
           },
           "two_stage_epochs": 0,
@@ -544,6 +601,12 @@
         },
         "source_a_rows": 2644,
         "extra_rows": 1500,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.629,
+          "Against": 13.154,
+          "None": 0.433
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 643,
@@ -560,13 +623,11 @@
               "None": 975
             },
             "by_source_dataset": {
-              "kaggle_climate_sentiment": 737,
-              "gwsd": 511,
-              "youtube_romanised": 142,
-              "synthetic": 89,
-              "semeval_climate": 13,
-              "climatestance_reddit": 4,
-              "climatestance_gold": 4
+              "gwsd": 1206,
+              "synthetic": 199,
+              "climatestance_reddit": 41,
+              "semeval_climate": 36,
+              "climatestance_gold": 18
             }
           },
           "two_stage_epochs": 0,
@@ -606,6 +667,12 @@
         },
         "source_a_rows": 2675,
         "extra_rows": 1500,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.679,
+          "Against": 13.308,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 612,
@@ -622,13 +689,11 @@
               "None": 975
             },
             "by_source_dataset": {
-              "kaggle_climate_sentiment": 742,
-              "gwsd": 493,
-              "youtube_romanised": 149,
-              "synthetic": 90,
-              "semeval_climate": 14,
-              "climatestance_reddit": 6,
-              "climatestance_gold": 6
+              "gwsd": 1198,
+              "synthetic": 197,
+              "semeval_climate": 46,
+              "climatestance_reddit": 35,
+              "climatestance_gold": 24
             }
           },
           "two_stage_epochs": 0,
@@ -670,6 +735,12 @@
         },
         "source_a_rows": 2671,
         "extra_rows": 600,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.689,
+          "Against": 16.188,
+          "None": 0.426
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 616,
@@ -731,6 +802,12 @@
         },
         "source_a_rows": 2570,
         "extra_rows": 600,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.68,
+          "Against": 13.385,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 717,
@@ -792,6 +869,12 @@
         },
         "source_a_rows": 2588,
         "extra_rows": 600,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.649,
+          "Against": 13.693,
+          "None": 0.431
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 699,
@@ -853,6 +936,12 @@
         },
         "source_a_rows": 2644,
         "extra_rows": 600,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.629,
+          "Against": 13.154,
+          "None": 0.433
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 643,
@@ -914,6 +1003,12 @@
         },
         "source_a_rows": 2675,
         "extra_rows": 600,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.679,
+          "Against": 13.308,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 612,
@@ -977,6 +1072,12 @@
         },
         "source_a_rows": 2671,
         "extra_rows": 11361,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.689,
+          "Against": 16.188,
+          "None": 0.426
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 616,
@@ -1039,6 +1140,12 @@
         },
         "source_a_rows": 2570,
         "extra_rows": 11377,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.68,
+          "Against": 13.385,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 717,
@@ -1101,6 +1208,12 @@
         },
         "source_a_rows": 2588,
         "extra_rows": 11354,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.649,
+          "Against": 13.693,
+          "None": 0.431
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 699,
@@ -1163,6 +1276,12 @@
         },
         "source_a_rows": 2644,
         "extra_rows": 11363,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.629,
+          "Against": 13.154,
+          "None": 0.433
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 643,
@@ -1225,6 +1344,12 @@
         },
         "source_a_rows": 2675,
         "extra_rows": 11392,
+        "class_weights_from": "youtube",
+        "class_weights": {
+          "Favour": 1.679,
+          "Against": 13.308,
+          "None": 0.429
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 612,
@@ -1289,6 +1414,12 @@
         },
         "source_a_rows": 2671,
         "extra_rows": 11361,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.689,
+          "Against": 16.188,
+          "None": 0.426
+        },
         "stage1_rows": 11361,
         "stage1_mix": {
           "Favour": 0.2258,
@@ -1359,6 +1490,12 @@
         },
         "source_a_rows": 2570,
         "extra_rows": 11377,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.68,
+          "Against": 13.385,
+          "None": 0.429
+        },
         "stage1_rows": 11377,
         "stage1_mix": {
           "Favour": 0.2253,
@@ -1429,6 +1566,12 @@
         },
         "source_a_rows": 2588,
         "extra_rows": 11354,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.649,
+          "Against": 13.693,
+          "None": 0.431
+        },
         "stage1_rows": 11354,
         "stage1_mix": {
           "Favour": 0.2254,
@@ -1499,6 +1642,12 @@
         },
         "source_a_rows": 2644,
         "extra_rows": 11363,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.629,
+          "Against": 13.154,
+          "None": 0.433
+        },
         "stage1_rows": 11363,
         "stage1_mix": {
           "Favour": 0.2257,
@@ -1569,6 +1718,12 @@
         },
         "source_a_rows": 2675,
         "extra_rows": 11392,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.679,
+          "Against": 13.308,
+          "None": 0.429
+        },
         "stage1_rows": 11392,
         "stage1_mix": {
           "Favour": 0.2253,
@@ -1641,6 +1796,12 @@
         },
         "source_a_rows": 2671,
         "extra_rows": 6638,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.004,
+          "Against": 2.922,
+          "None": 0.602
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 616,
@@ -1703,6 +1864,12 @@
         },
         "source_a_rows": 2570,
         "extra_rows": 6654,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.001,
+          "Against": 2.85,
+          "None": 0.606
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 717,
@@ -1765,6 +1932,12 @@
         },
         "source_a_rows": 2588,
         "extra_rows": 6631,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 0.997,
+          "Against": 2.856,
+          "None": 0.607
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 699,
@@ -1827,6 +2000,12 @@
         },
         "source_a_rows": 2644,
         "extra_rows": 6640,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 0.996,
+          "Against": 2.857,
+          "None": 0.607
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 643,
@@ -1889,6 +2068,12 @@
         },
         "source_a_rows": 2675,
         "extra_rows": 6669,
+        "class_weights_from": "all",
+        "class_weights": {
+          "Favour": 1.005,
+          "Against": 2.873,
+          "None": 0.603
+        },
         "stage1_rows": 0,
         "stage1_mix": null,
         "val_fold_rows": 612,

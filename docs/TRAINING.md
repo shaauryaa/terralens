@@ -47,52 +47,56 @@ Data recipes are YAML options (see `src/terralens/recipes.py`). Every recipe run
 copies of comments outside the training folds are dropped, as are rows that match or near-duplicate a held-out
 comment.
 
-| Config | Recipe |
-|---|---|
-| `configs/cv_mmbert_r0.yaml` | R0: Source A only (control) |
-| `configs/cv_mmbert_r1.yaml` | R1: at most 1,500 extra rows, mix 25 Favour / 10 Against / 65 None |
-| `configs/cv_mmbert_r2.yaml` | R2: at most 600 extra Against rows (GWSD, SemEval, ClimateStance, synthetic first) |
-| `configs/cv_mmbert_r3.yaml` | R3: all extra data, loss weight 0.3 per non-YouTube row, class weights from Source A |
-| `configs/cv_mmbert_r4.yaml` | R4: 1 epoch on the extra data only, then Source A only |
-| `configs/cv_mmbert_r5.yaml` | R5: all extra data except the Kaggle "Anti" tweets |
+| Config | Recipe | Class weights from |
+|---|---|---|
+| `configs/cv_mmbert_r0.yaml` | R0: Source A only (control) | Source A |
+| `configs/cv_mmbert_r1.yaml` | R1: at most 1,500 extra rows, mix 25 Favour / 10 Against / 65 None | Source A |
+| `configs/cv_mmbert_r2.yaml` | R2: at most 600 extra Against rows | Source A |
+| `configs/cv_mmbert_r3.yaml` | R3: all extra data, loss weight 0.3 per non-YouTube row | Source A |
+| `configs/cv_mmbert_r4.yaml` | R4: 1 epoch on the extra data only, then Source A only | Source A (main stage) |
+| `configs/cv_mmbert_r5.yaml` | R5: all extra data except the Kaggle "Anti" tweets | all training rows |
 
-## 4. CV runs on Kaggle
+R1–R4 keep R0's class weights, so they differ from R0 only in the data. R5 uses weights over all rows on purpose:
+its extra Against share is moderate (11% of training rows), so those weights stay close to its data. R1 and R2 draw
+their capped rows in tiers: GWSD, SemEval, ClimateStance and synthetic first, then romanised copies of training-fold
+comments, the Kaggle tweets last. The class weights per recipe and fold are in `results/cv/recipe_stats.json`.
 
-Print the launch list with the exact push commands and current estimates:
+## 4. GPU jobs on Kaggle
 
-```bash
-python scripts/kaggle_jobs.py plan          # same as python scripts/cv_plan.py
-```
+Every job is pushed exactly as planned with `push-plan`; the plan (`python scripts/kaggle_jobs.py plan`) prints the
+same list with the current estimates and writes `results/cv/launch_plan.json`. Jobs that depend on a CV result read
+it from `results/cv/selection_*.json` and refuse to run before it exists, so no command needs editing.
 
-Launch in this order (one kernel each; a kernel stops starting new commands after 11.5 h, so its outputs are
-always saved):
+| # | Step (run in this order) | GPU time (estimated) |
+|---|---|---|
+| 0 | `python scripts/kaggle_jobs.py dataset --message "cv folds"` (required: uploads the current data and folds) | none |
+| 1 | Stage 0, safety-net model: `python scripts/kaggle_jobs.py push-plan --job stage0-safety`, then `python scripts/kaggle_jobs.py fetch --name stage0-safety` | ~10 min |
+| 2 | Stage A, mmBERT R0–R5, 5 folds: `python scripts/kaggle_jobs.py push-plan --job cv-a`, then `fetch --name cv-a` | ~230 min (worst ~270) |
+| 3 | Stage C, Qwen3-8B 0-shot and 5-shot: `python scripts/kaggle_jobs.py push-plan --job cv-c`, then `fetch --name cv-c` (can run alongside Stage A if two GPU sessions are allowed) | ~80 min |
+| 4 | Stage B, QLoRA R0, 5 folds: `python scripts/kaggle_jobs.py push-plan --job cv-b-r0`, then `fetch --name cv-b-r0` | ~215 min |
+| 5 | `python scripts/aggregate_cv.py --exp-id cv_mmbert_r0 cv_mmbert_r1 cv_mmbert_r2 cv_mmbert_r3 cv_mmbert_r4 cv_mmbert_r5 --select --group stage_a`, then `python scripts/kaggle_jobs.py push-plan --job cv-b-best`, then `fetch --name cv-b-best` | 150–240 min |
+| 6 | `python scripts/aggregate_cv.py --all --select --group final`, then `python scripts/kaggle_jobs.py push-plan --job final` (test check, then the final fit with `--save-model-dir outputs/models`), then `fetch --name final` | ~10 min (mmBERT) to ~180 min (QLoRA) |
 
-| # | Job | What | GPU time (estimated) |
-|---|---|---|---|
-| 0 | `kaggle_jobs.py dataset` | refresh the private data set | none |
-| 1 | `cv-a` | Stage A: mmBERT-base, R0–R5, 5 folds each | ~230 min (worst ~270) |
-| 2 | `cv-c` | Stage C: Qwen3-8B prompted, 0-shot and 5-shot, OOF for all 3,287 comments | ~80 min |
-| 3 | `cv-b-r0` | Stage B: QLoRA Qwen3-4B, R0, max_length 192, up to 2 epochs | ~215 min |
-| 4 | `cv-b-r<K>` | Stage B: QLoRA with the best Stage-A recipe | 250–935 min, by recipe (R3 needs 2 kernels) |
-| opt | `cv-a-opt` | IndicBERT v2 and XLM-R large with the best recipe | ~50–185 min |
-| opt | `cv-c-gemma` | Gemma 3 12B 0-shot | ~210 min |
+Total: about 950 GPU minutes if QLoRA is selected, about 780 if mmBERT is.
 
-`cv-c` does not depend on Stage A and can run alongside it. `cv-b-r<K>` needs the Stage-A choice (step 5). If
-Stage B would exceed 10 GPU hours, push it with `--folds 0 1 2` (3 of the 5 folds; comparisons then use the
-common comments and need 3 of 3 fold wins).
+**Stage 0** trains mmBERT R0 on all 3,825 labelled comments for 3 epochs (the best epoch of `results/e2_mmbert.json`),
+saved as `outputs/models/cv_mmbert_r0_safetynet`. Its model card marks it as a safety-net model, not the selected
+final model. It lets hosting and prediction be built while CV runs.
 
-After each job:
+**Stage B budget rule.** A QLoRA recipe may use at most 240 GPU minutes. If 5 folds are estimated above that, the plan
+uses folds 0–2; if that is still too long, the recipe's extra rows are capped (`--extra-max-rows`, a stratified sample
+by label × source_dataset, seed 42) to the largest cap that fits. The cap is stored in the run's JSON and model card,
+and the final fit of that system uses the same cap. Current plan: R0 5 folds; R1, R2 3 folds; R3, R5 3 folds with
+2,850 extra rows; R4 3 folds with 5,750. Comparisons with 3-fold runs use the common comments and need 3 of 3 fold wins.
 
-```bash
-python scripts/kaggle_jobs.py status --name cv-a
-python scripts/kaggle_jobs.py fetch --name cv-a     # results/cv/*.json, results/predictions/cv/*.csv (+ model folders)
-```
+A kernel stops starting new commands after 11.5 h, so its outputs are always saved. `fetch` copies
+`results/cv/*.json`, `results/predictions/cv/*.csv` and any model folder into `outputs/models/`.
 
 One fold by hand (Colab or a local GPU):
 
 ```bash
 python -m terralens.models.encoder --config configs/cv_mmbert_r1.yaml --fold 0
-python -m terralens.models.encoder --config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_r1.yaml --fold 0
+python -m terralens.models.encoder --config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_r3.yaml --extra-max-rows 2850 --fold 0
 python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --cv-folds data/splits/cv_folds.csv
 ```
 
@@ -101,9 +105,10 @@ python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --
 ```bash
 # Stage A: choose the data recipe
 python scripts/aggregate_cv.py --exp-id cv_mmbert_r0 cv_mmbert_r1 cv_mmbert_r2 cv_mmbert_r3 cv_mmbert_r4 cv_mmbert_r5 --select --group stage_a
-python scripts/kaggle_jobs.py plan                  # now prints the Stage B command for the chosen recipe
+python scripts/kaggle_jobs.py push-plan --job cv-b-best   # Stage B with the chosen recipe
 
-# ensembles of 2 or 3 members (mean, and weights chosen by nested CV over folds)
+# optional ensembles of 2 or 3 members (mean, and weights chosen by nested CV over folds);
+# <K> = the recipe chosen in results/cv/selection_stage_a.json ("chosen")
 python scripts/ensemble_cv.py --members cv_mmbert_r<K> cv_qlora_r<K> --name ens_mmbert_qlora
 python scripts/ensemble_cv.py --members cv_mmbert_r<K> cv_qlora_r<K> cv_qwen3_8b_5shot --name ens3
 
@@ -120,23 +125,20 @@ score; each selection step with its reason).
 
 Use the chosen configuration, with the median best epoch from its CV summary (read automatically):
 
+The `final` job of section 4 runs both steps on Kaggle. By hand:
+
 ```bash
 # (a) train on train + val, score the untouched test split ONCE -> results/final_test_check.json
+#     (also the challenge set, the noisy test copy and the balanced-prior Macro F1)
 python scripts/final_fit.py --config configs/cv_mmbert_r<K>.yaml --mode test-check
 
 # (b) train on ALL 3,825 labelled comments with the same epochs, save the model with its model_card.json
 python scripts/final_fit.py --config configs/cv_mmbert_r<K>.yaml --mode all --save-model-dir outputs/models
 ```
 
-For QLoRA, add `--config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_r<K>.yaml`; fractional epochs such
-as 1.5 are allowed. Estimated time on a T4 per mode: mmBERT 5–15 min; QLoRA about 1 h (R0) to 3.5 h (R3), by recipe.
-On Kaggle, run the final fit as a job and fetch the model folder:
-
-```bash
-python scripts/kaggle_jobs.py push --name final --cmd "python scripts/final_fit.py --config configs/cv_mmbert_r<K>.yaml --mode test-check" --cmd "python scripts/final_fit.py --config configs/cv_mmbert_r<K>.yaml --mode all --save-model-dir outputs/models"
-python scripts/kaggle_jobs.py fetch --name final    # -> outputs/models/cv_mmbert_r<K>/
-```
-
+For QLoRA, use `--config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_r<K>.yaml`, plus `--extra-max-rows N`
+if its CV run was capped; fractional epochs such as 1.5 are allowed. Estimated time on a T4 for both modes: mmBERT
+about 10 min, QLoRA up to about 3 h (the `final` job computes the exact flags from the CV summary).
 The test check is the only test scoring of the final system, and the script refuses to overwrite it. The model
 trained in mode (b) has seen every labelled comment, so its card reports the CV and test-check numbers.
 

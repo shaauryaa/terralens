@@ -13,6 +13,8 @@ Subcommands
     status    print the kernel status
     fetch     download the kernel output; copy results/**/*.json and results/predictions/**/*.csv into the repo,
               and model folders (outputs/models/<exp_id>/) into outputs/models/ (skip with --no-models)
+    push-plan push one job of the launch plan exactly as planned (``--job stage0-safety``, ``cv-a``, ``cv-c``,
+              ``cv-b-r0``, ``cv-b-best``, ``final``); jobs that need a CV selection refuse to run before it exists
     plan      print the CV launch list (Stage A, B, C) with estimated GPU minutes per job; the estimates are computed
               from measured speeds in results/*.json and row counts in results/cv/recipe_stats.json
 
@@ -322,6 +324,9 @@ def main(argv=None) -> None:
         if name == "fetch":
             s.add_argument("--no-models", dest="models", action="store_false",
                            help="do not copy model folders into outputs/models/")
+    pp = sub.add_parser("push-plan", help="push one job of the launch plan (scripts/cv_plan.py) exactly as planned")
+    pp.add_argument("--job", required=True, help="job name, e.g. stage0-safety, cv-a, cv-b-best, final")
+    pp.add_argument("--limit", type=int, default=None, help="dry run: build the folder only")
     pl = sub.add_parser("plan")
     pl.add_argument("--recipe", default=None,
                     help="best Stage-A recipe (e.g. r1); default: read results/cv/selection_stage_a.json")
@@ -333,7 +338,23 @@ def main(argv=None) -> None:
         print_plan(args.recipe, write=not args.limit)
         return
     env = load_creds()
+    if args.sub == "push-plan":
+        cmd_push(plan_job_args(args.job, args.limit), env)
+        return
     {"dataset": cmd_dataset, "push": cmd_push, "status": cmd_status, "fetch": cmd_fetch}[args.sub](args, env)
+
+
+def plan_job_args(name: str, limit: int | None = None) -> argparse.Namespace:
+    """Arguments for cmd_push from a job of the launch plan; refuses jobs whose inputs do not exist yet."""
+    from cv_plan import find_job
+
+    j = find_job(name)
+    if not j["available"]:
+        raise SystemExit(f"job {name} cannot be pushed yet: needs {j['needs']}")
+    return argparse.Namespace(name=j["name"], cmd=list(j["cmds"]), cmd_file=None, folds=j["folds"],
+                              budget_minutes=BUDGET_MINUTES, pip=list(j["pip"] or PIP_BASE),
+                              dataset=[DATASET_SLUG], timeout=None, cpu=False, include=list(j["include"]),
+                              limit=limit)
 
 
 if __name__ == "__main__":

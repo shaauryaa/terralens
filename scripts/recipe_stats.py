@@ -2,7 +2,7 @@
 
 For each config and fold the exact training data of ``terralens.models.encoder --fold K`` is built (leakage guards,
 then the recipe) and counted: Source A rows, extra rows by label and by source_dataset, the class mix of the main
-stage and of stage 1 (two-stage recipes), and how many rows each guard removed.
+stage and of stage 1 (two-stage recipes), the loss class weights of the main stage, and how many rows each guard removed.
 
 Output: results/cv/recipe_stats.json (with --limit: outputs/dryrun/cv/recipe_stats.json)
 
@@ -28,8 +28,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from terralens import LABELS  # noqa: E402
 from terralens.cv import load_cv_pool  # noqa: E402
-from terralens.models.encoder import load_config  # noqa: E402
-from terralens.recipes import build_training_data, guard_extra, load_extra, mix  # noqa: E402
+from terralens.models.encoder import class_weights, load_config  # noqa: E402
+from terralens.recipes import build_training_data, class_weight_labels, guard_extra, load_extra, mix  # noqa: E402
 
 SEED = 42
 
@@ -59,7 +59,10 @@ def stats_for(cfgs: list[dict], pool: pd.DataFrame, folds: list[int], limit: int
                 "train_rows": int(len(train)),
                 "train_label": {lab: int((train["label"] == lab).sum()) for lab in LABELS},
                 "train_mix": mix(train), "source_a_rows": int((train["source"] == "youtube").sum()),
-                "extra_rows": int(rep["extra_rows_used"]), "stage1_rows": int(len(stage1)),
+                "extra_rows": int(rep["extra_rows_used"]),
+                "class_weights_from": cfg.get("class_weights_from", "all"),
+                "class_weights": dict(zip(LABELS, [round(float(w), 3) for w in
+                                                   class_weights(class_weight_labels(train, cfg))])), "stage1_rows": int(len(stage1)),
                 "stage1_mix": mix(stage1) if len(stage1) else None, "val_fold_rows": int(len(val)),
                 "report": rep,
             }

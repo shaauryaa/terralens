@@ -10,6 +10,8 @@ Every option is a config key, so each data recipe is a YAML file and never a cod
     extra_priority       tiers of source_dataset used when a cap applies: a list whose items are a dataset name or a
                          list of names (one tier). Earlier tiers are taken first, unlisted datasets last; rows are in
                          random order inside a tier (seed = run seed). Without it the sample is random.
+    extra_max_rows       total cap on extra rows after the steps above; a stratified sample (label x source_dataset,
+                         proportional, seed = run seed). Set by the GPU plan when a QLoRA run would be too long.
     extra_weight         per-row loss weight for every non-YouTube row (YouTube rows weigh 1.0)
     class_weights_from   "all" (default: every training row) or "youtube" (Source A training rows only)
     two_stage_epochs     > 0: first train that many epochs on the extra rows only, then fine-tune on Source A only
@@ -38,7 +40,7 @@ from terralens.splits import COLUMNS, normalise_frame
 ROOT = Path(__file__).resolve().parents[2]
 TRANSLATED = ROOT / "data" / "processed" / "translated.csv"
 META = ["src_id", "src_source", "source_dataset", "file"]
-RECIPE_KEYS = ("extra_train", "extra_exclude", "extra_only_labels", "extra_caps", "extra_priority", "extra_weight",
+RECIPE_KEYS = ("extra_train", "extra_exclude", "extra_only_labels", "extra_caps", "extra_priority", "extra_max_rows", "extra_weight",
                "class_weights_from", "two_stage_epochs", "recipe")
 YOUTUBE = "youtube"
 
@@ -163,11 +165,36 @@ def apply_recipe(extra: pd.DataFrame, cfg: dict, seed: int = 42) -> tuple[pd.Dat
                 part = part.loc[sorted(keep)]
             parts.append(part)
         extra = pd.concat(parts).sort_index()
+    cap = cfg.get("extra_max_rows")
+    if cap is not None and len(extra) > int(cap):
+        report["extra_max_rows"] = int(cap)
+        report["rows_before_max_rows"] = int(len(extra))
+        extra = stratified_sample(extra, int(cap), ["label", "source_dataset"], seed)
     extra = extra.reset_index(drop=True)
     report["rows_out"] = int(len(extra))
     report["label"] = {lab: int((extra["label"] == lab).sum()) for lab in LABELS}
     report["by_source_dataset"] = {str(k): int(v) for k, v in extra["source_dataset"].value_counts().items()}
     return extra, report
+
+
+def stratified_sample(df: pd.DataFrame, n: int, by: list[str], seed: int = 42) -> pd.DataFrame:
+    """Exactly ``n`` rows, each group of ``by`` kept in proportion to its size (largest remainder), seeded."""
+    if n >= len(df):
+        return df
+    rng = np.random.default_rng(seed)
+    sizes = df.groupby(by, sort=True).size()
+    quota = sizes / sizes.sum() * n
+    take = np.floor(quota).astype(int)
+    rest = n - int(take.sum())
+    if rest > 0:
+        order = (quota - take).sort_values(ascending=False, kind="stable").index[:rest]
+        take.loc[order] += 1
+    parts = []
+    for key, g in df.groupby(by, sort=True):
+        k = int(take.loc[key])
+        if k:
+            parts.append(g.loc[rng.choice(g.index.to_numpy(), size=k, replace=False)])
+    return pd.concat(parts).sort_index()
 
 
 def sample_weights(df: pd.DataFrame, extra_weight: float | None) -> np.ndarray:

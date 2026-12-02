@@ -5,8 +5,12 @@ Modes
     --mode test-check   train on train + val (+ the recipe's extra data), score the untouched test split ONCE and
                         write results/final_test_check.json (Macro F1, Against F1, accuracy, per-class P/R/F1,
                         confusion matrix, per-language and per-script scores, comment- and video-bootstrap CIs).
-                        This is the only test scoring of the final system; the script refuses to overwrite the file
+                        Also scores the challenge set and the noisy test copy when their files exist, and the
+                        balanced-prior Macro F1 (33/33/33 resampling). This is the only test scoring of the final system; the script refuses to overwrite the file
                         unless --force is given.
+    --mode all --safety-net
+                        Stage 0: an early model of a fixed configuration (mmBERT R0, 3 epochs = best epoch of the
+                        earlier e2_mmbert run), saved as <exp_id>_safetynet; its card says it is not the final model.
     --mode all          train on ALL labelled Source A comments (train + val + test = 3,825) (+ extra data) with
                         the same fixed epochs, and save the model with model_card.json (--save-model-dir). The card
                         states that the model saw all labelled data and that its metrics come from CV and the test
@@ -50,14 +54,27 @@ def main(argv=None) -> None:
     p.add_argument("--save-model-dir", default=None, help="save the trained model here (folder <dir>/<exp_id>)")
     p.add_argument("--results-dir", default=None)
     p.add_argument("--force", action="store_true", help="test-check: overwrite results/final_test_check.json")
+    p.add_argument("--extra-max-rows", type=int, default=None,
+                   help="cap the extra rows (stratified), as in the CV run of this configuration")
+    p.add_argument("--safety-net", action="store_true",
+                   help="mode all only: an early model trained before CV chose anything (exp_id gets _safetynet; "
+                        "the model card says it is not the selected final model)")
     p.add_argument("--limit", type=int, default=None, help="dry run: N rows per frame; writes to outputs/dryrun/")
     args = p.parse_args(argv)
+    if args.safety_net and args.mode != "all":
+        p.error("--safety-net needs --mode all")
     cfg = apply_cli_recipe(load_config(args.config, {"model_name": args.model, "seed": args.seed}), args.recipe_from)
+    if args.extra_max_rows is not None:
+        cfg["extra_max_rows"] = args.extra_max_rows
+    if args.safety_net:
+        cfg["exp_suffix"] = "_safetynet"
     if args.limit:
         cfg["n_boot"] = 50
     exp_id = resolve_exp_id(cfg)
     summary = Path(args.cv_summary) if args.cv_summary else ROOT / "results" / "cv" / f"{exp_id}_summary.json"
     epochs = args.epochs
+    if epochs is None and args.safety_net:
+        p.error("--safety-net needs --epochs (no CV summary exists yet)")
     if epochs is None:
         if not summary.exists():
             p.error(f"--epochs not given and {summary} not found (run CV and scripts/aggregate_cv.py first)")
@@ -69,7 +86,8 @@ def main(argv=None) -> None:
         p.error("--epochs must be > 0")
     train_final(cfg, args.mode, float(epochs), limit=args.limit, results_dir=args.results_dir,
                 save_model_dir=args.save_model_dir, force=args.force,
-                cv_summary=str(summary) if summary.exists() else None)
+                cv_summary=str(summary) if summary.exists() and not args.safety_net else None,
+                role="safety_net" if args.safety_net else "final")
 
 
 if __name__ == "__main__":

@@ -27,3 +27,4 @@ extra_priority:                # tiers: rows are drawn at random inside a tier, 
   - [gwsd, semeval_climate, climatestance_gold, climatestance_reddit, synthetic]
   - [youtube_romanised]        # romanised copies of training-fold comments (not named in the recipe)
   - [kaggle_climate_sentiment]
+class_weights_from: youtube     # as R0, so the recipe changes only the data
