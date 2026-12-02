@@ -1,4 +1,4 @@
-# T4: Claude annotator session (run in a separate Claude Code session, Sonnet)
+# T4: Claude annotator session (run in a separate Claude Sonnet session)
 
 You are annotator `claude`, one of two full annotators (the other is Gemini, run by `scripts/label_llm.py`).
 Label independently: do not open any `labels_gemini*` or `labels_gptoss*` file.

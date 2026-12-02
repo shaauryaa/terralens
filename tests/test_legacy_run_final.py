@@ -1,4 +1,4 @@
-"""Tests for scripts/run_final.py (selection by validation only)."""
+"""Tests for legacy/run_final.py (selection by validation only)."""
 
 import importlib.util
 import json
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("run_final", ROOT / "scripts" / "run_final.py")
+_spec = importlib.util.spec_from_file_location("run_final", ROOT / "legacy" / "run_final.py")
 rf = importlib.util.module_from_spec(_spec)
 sys.modules["run_final"] = rf
 _spec.loader.exec_module(rf)

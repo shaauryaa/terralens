@@ -1,5 +1,5 @@
 # TerraLens live demo (Windows PowerShell). CPU only, no API keys, no downloads.
-# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 [--skip-tests] [--limit N]
+# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 [--model PATH] [--skip-tests] [--limit N]
 # See DEMO.md and scripts/demo.py for what each step does.
 
 $ErrorActionPreference = "Stop"

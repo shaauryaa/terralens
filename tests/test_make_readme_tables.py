@@ -1,0 +1,55 @@
+"""Tests for scripts/make_readme_tables.py (README results block from results/*.json only)."""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("make_readme_tables", ROOT / "scripts" / "make_readme_tables.py")
+mrt = importlib.util.module_from_spec(_spec)
+sys.modules["make_readme_tables"] = mrt
+_spec.loader.exec_module(mrt)
+
+
+def _write(path: Path, obj: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj), encoding="utf-8")
+
+
+def test_empty_results_are_pending(tmp_path):
+    block = mrt.build_block(tmp_path)
+    assert block.startswith(mrt.START) and block.endswith(mrt.END)
+    assert "Selected system: pending." in block
+    assert "| `cv_mmbert_r0` | mmBERT base, R0: YouTube comments only | pending |" in block
+    assert "| E4 | QLoRA Qwen3-4B | pending | pending | pending |" in block
+
+
+def test_numbers_come_from_files(tmp_path):
+    pooled = {"macro_f1": 0.6512, "against_f1": 0.4, "ci95_video": {"macro_f1": [0.6, 0.7]},
+              "by_lang": {"hi": {"macro_f1": 0.64}, "bn": {"macro_f1": 0.66}}}
+    _write(tmp_path / "cv" / "cv_mmbert_r1_summary.json",
+           {"pooled": pooled, "balanced_prior": {"mean": 0.6}, "selection_score": 0.6256})
+    _write(tmp_path / "cv" / "cv_mmbert_r9_summary.json", {"pooled": pooled, "dry_run": True})
+    _write(tmp_path / "cv" / "selection_stage_a.json", {"chosen": "cv_mmbert_r1"})
+    _write(tmp_path / "e4_qlora.json", {"val": {"macro_f1": 0.687},
+                                        "test": {"macro_f1": 0.6778, "against_f1": 0.4186,
+                                                 "ci95": {"macro_f1": [0.5978, 0.7415]}}})
+    _write(tmp_path / "final_test_check.json", {"config": {"exp_id": "cv_mmbert_r1"},
+                                                "test": {"macro_f1": 0.62, "against_f1": 0.3, "accuracy": 0.8}})
+    block = mrt.build_block(tmp_path)
+    assert "| `cv_mmbert_r1` (selected) | mmBERT base, R1" in block
+    assert "0.651 [0.600, 0.700] | 0.400 | 0.600 | 0.626 | 0.640 | 0.660 |" in block
+    assert "`cv_mmbert_r9` | cv_mmbert_r9 | pending" in block  # dry-run summaries are never reported
+    assert "Selected system: `cv_mmbert_r1`." in block
+    assert "| E4 | QLoRA Qwen3-4B | 0.687 | 0.678 [0.598, 0.742] | 0.419 |" in block
+    assert "| `cv_mmbert_r1` | 0.620 | 0.300 | 0.800 | pending | pending |" in block
+
+
+def test_replace_block_keeps_surroundings():
+    text = f"intro\n{mrt.START}\nold\n{mrt.END}\noutro\n"
+    assert mrt.replace_block(text, f"{mrt.START}new{mrt.END}") == f"intro\n{mrt.START}new{mrt.END}\noutro\n"
+    with pytest.raises(ValueError):
+        mrt.replace_block("no markers", "x")

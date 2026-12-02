@@ -9,7 +9,7 @@ Subcommands
     summary   write results/error_analysis.json: run, number of val errors, the sampled gold -> prediction pairs
               and the hand-assigned category counts (no comment text)
 
-Categories are assigned by hand (in the Claude Code session) after reading the glosses and saved in
+Categories are assigned by hand (in a separate Claude Sonnet session) after reading the glosses and saved in
 reports/error_categories.csv (id, category). Only ids, labels, glosses and categories appear in the notebook;
 the original comment text stays in data/interim/error_sample.csv (not in git).
 

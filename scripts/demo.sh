@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TerraLens live demo (Linux / macOS / Git Bash). CPU only, no API keys, no downloads.
-# Usage (from anywhere):  bash scripts/demo.sh [--skip-tests] [--limit N]
+# Usage (from anywhere):  bash scripts/demo.sh [--model PATH] [--skip-tests] [--limit N]
 # See DEMO.md and scripts/demo.py for what each step does.
 set -euo pipefail
 

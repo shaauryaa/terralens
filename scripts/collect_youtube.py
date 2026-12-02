@@ -111,7 +111,7 @@ SCREEN_ENUMS = {
     "confidence": {"high", "medium", "low"},
 }
 SCREEN_DEFAULTS = {
-    "screener": "claude",              # "claude" (decision files written by Claude Code) or "gemini"
+    "screener": "claude",              # "claude" (decision files written in a separate Claude Sonnet session) or "gemini"
     "min_rule_indic_share_for_llm": 0.2,
     "claude_batch_size": 20,
     "model": "gemini-3.8-flash",
@@ -857,7 +857,7 @@ def run_screen(config: dict, limit: int | None) -> int:
     out_csv = dryrun_path(CANDIDATES_CSV, limit)
     samples_path, results_path = dryrun_path(SCREEN_SAMPLES, limit), dryrun_path(SCREEN_RESULTS, limit)
     raw_path, failures_path = dryrun_path(SCREEN_RAW, limit), dryrun_path(SCREEN_FAILURES, limit)
-    who = (f"Claude Code (batches of {cfg['claude_batch_size']})" if cfg["screener"] == "claude"
+    who = (f"Claude Sonnet (batches of {cfg['claude_batch_size']})" if cfg["screener"] == "claude"
            else f"Gemini {cfg['model']} (batches of {cfg['batch_size']})")
     print(f"screen: {len(cands)} candidates, screener {who}")
 

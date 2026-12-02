@@ -25,7 +25,7 @@ result.
 
 ```bash
 pip install -e . -r requirements.txt        # laptop (CPU): data, folds, aggregation, prediction
-pip install -r requirements-gpu.txt         # GPU (Colab / Kaggle T4): adds peft and bitsandbytes for QLoRA
+pip install -r requirements-gpu.txt         # GPU (Kaggle / Colab T4): torch, transformers, peft, bitsandbytes
 ```
 
 The private data set (`data/processed/*.csv`, split files) is described in `data/DATASHEET.md`. Kaggle jobs

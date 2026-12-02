@@ -1,23 +1,24 @@
-"""Live demo of TerraLens on a laptop CPU (no GPU, no API keys, no downloads; about half a minute).
+"""Live demo of TerraLens on a laptop CPU (no GPU, no API keys, no downloads).
 
 Steps (each prints a header):
     1. Dataset   key counts from results/dataset_stats.json (total, per class, per language, per split)
-    2. Training  a tiny CPU dry run of terralens.models.encoder (--limit 64 rows per split, tiny random BERT,
-                 2 epochs) to show the training and evaluation loop end to end; prints its validation Macro F1.
-                 The numbers are meaningless (random tiny model, 64 rows); the point is that the loop runs.
-                 Skipped with a message if the tiny model is not in the Hugging Face cache or the local
-                 Source A data (not in git) is missing.
+    2. Predict   runs the submission command, python -m terralens.predict, on the 20-row sample
+                 data/sample/sample_input.csv with a saved model and prints Id, label and text for each row,
+                 then checks that the Ids came back unchanged and in order. The model is --model if given, else
+                 $TERRALENS_MODEL, else a saved model in outputs/models/ with a model_card.json (the final
+                 model first, then the CV safety-net model). Skipped with a message if no saved model exists (weights are not in git).
     3. Results   rebuilds reports/results.md (scripts/make_results_table.py) and
-                 reports/figures/results_macro_f1.png (scripts/plot_results.py), then prints the main table E0-E4
+                 reports/figures/results_macro_f1.png (scripts/plot_results.py), then prints the main table
     4. Tests     pytest -q
 
 Run it with scripts/demo.ps1 (Windows) or scripts/demo.sh, which switch Hugging Face to offline mode first.
-Seed 42 (the dry run uses the config seed). The dry-run result goes to a temporary folder, not results/.
+Seed 42. The prediction file goes to a temporary folder, never over a real output_11.csv.
 
 Usage:
     python scripts/demo.py
+    python scripts/demo.py --model outputs/models/cv_mmbert_r0_safetynet
     python scripts/demo.py --skip-tests          # steps 1-3 only
-    python scripts/demo.py --limit 32            # rows per split for the training dry run (default 64)
+    python scripts/demo.py --limit 5             # predict only the first 5 sample rows
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-TINY_MODEL = "hf-internal-testing/tiny-random-bert"
-DRY_RUN_CONFIG = "configs/e2_xlmr.yaml"
+SAMPLE = ROOT / "data" / "sample" / "sample_input.csv"
+MODELS = ROOT / "outputs" / "models"
 SEED = 42
 LABELS = ("Favour", "Against", "None")
 LANG = {"hi": "Hindi", "bn": "Bengali"}
@@ -75,35 +76,50 @@ def step_dataset() -> None:
 
 
 # ---------------------------------------------------------------- step 2
-def model_cached(repo: str) -> bool:
-    try:
-        from huggingface_hub import try_to_load_from_cache
+def find_model(explicit: str | None, models_dir: Path = MODELS) -> str | None:
+    """--model, else $TERRALENS_MODEL, else a saved model folder in outputs/models/ (one with model_card.json).
 
-        return isinstance(try_to_load_from_cache(repo, "config.json"), str)
-    except Exception:
-        return False
+    A final model (any folder whose name does not end in _safetynet) is preferred over the CV safety-net model.
+    """
+    if explicit:
+        return explicit
+    if os.environ.get("TERRALENS_MODEL"):
+        return os.environ["TERRALENS_MODEL"]
+    found = sorted(d for d in models_dir.glob("*") if (d / "model_card.json").exists())
+    found.sort(key=lambda d: d.name.endswith("_safetynet"))
+    return found[0].as_posix() if found else None
 
 
-def step_training(limit: int) -> None:
-    header(2, f"Training: tiny CPU dry run of the encoder ({limit} rows per split)")
-    missing = [p for p in ("data/processed/source_a.csv", "data/splits/train_ids.txt") if not (ROOT / p).exists()]
-    if missing:
-        print(f"SKIPPED: local data not found ({', '.join(missing)}); it is not in git. Carrying on.")
+def step_predict(model: str | None, limit: int) -> None:
+    header(2, f"Predict: python -m terralens.predict on {SAMPLE.relative_to(ROOT).as_posix()}")
+    if model is None:
+        print("SKIPPED: no saved model found in outputs/models/ (model weights are not in git). "
+              "Pass --model or set TERRALENS_MODEL. Carrying on.")
         return
-    if not model_cached(TINY_MODEL):
-        print(f"SKIPPED: {TINY_MODEL} is not in the Hugging Face cache and the demo does not download. "
-              "Carrying on.")
-        return
+    import pandas as pd
+
     out = Path(tempfile.mkdtemp(prefix="terralens_demo_"))
-    code = run([sys.executable, "-m", "terralens.models.encoder", "--config", DRY_RUN_CONFIG, "--model", TINY_MODEL,
-                "--limit", str(limit), "--epochs", "2", "--results-dir", str(out)])
-    files = list(out.glob("*.json"))
-    if code != 0 or not files:
-        print(f"SKIPPED: the dry run did not finish (exit code {code}). Carrying on.")
+    inp = SAMPLE
+    if limit < 20:
+        inp = out / "sample_input.csv"
+        pd.read_csv(SAMPLE, dtype=str, keep_default_na=False).head(limit).to_csv(inp, index=False)
+    code = run([sys.executable, "-m", "terralens.predict", "--input", str(inp), "--model", model,
+                "--group-id", "11", "--out-dir", str(out), "--seed", str(SEED)])
+    pred_path = out / "output_11.csv"
+    if code != 0 or not pred_path.exists():
+        print(f"SKIPPED: prediction did not finish (exit code {code}). Carrying on.")
         return
-    r = json.loads(files[0].read_text(encoding="utf-8"))
-    print(f"\nTraining loop OK: {len(r.get('history', []))} epochs on {r['data']['train']} train rows, "
-          f"validation Macro F1 = {r['val']['macro_f1']:.3f} (tiny random model; only shows the loop works)")
+    src = pd.read_csv(inp, dtype=str, keep_default_na=False)
+    pred = pd.read_csv(pred_path, dtype=str, keep_default_na=False)
+    print(f"\nModel: {model}\n")
+    for pid, lab, text in zip(pred["Id"], pred["label"], src["text"]):
+        short = text if len(text) <= 60 else text[:57] + "..."
+        print(f"  {pid:<7} {lab:<8} {short}")
+    same = list(pred["Id"]) == list(src["Id"])
+    print(f"\nIds unchanged and in order: {'yes' if same else 'NO'}; label counts: "
+          + ", ".join(f"{k} {v}" for k, v in pred["label"].value_counts().items()))
+    print("The sample comments were written for the demo and have no gold labels: this shows the command works, "
+          "it is not an evaluation.")
 
 
 # ---------------------------------------------------------------- step 3
@@ -139,14 +155,15 @@ def step_tests() -> int:
 
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--limit", type=int, default=64, help="rows per split for the training dry run")
+    p.add_argument("--model", help="saved model folder or Hub repo id (default: see the docstring)")
+    p.add_argument("--limit", type=int, default=20, help="predict only the first N sample rows (default 20)")
     p.add_argument("--skip-tests", action="store_true")
     args = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     start = time.time()
     step_dataset()
-    step_training(args.limit)
+    step_predict(find_model(args.model), args.limit)
     step_results()
     code = 0 if args.skip_tests else step_tests()
     print(f"\n{'=' * 72}\n  Demo finished in {time.time() - start:.0f} s"

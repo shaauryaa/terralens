@@ -1,6 +1,6 @@
 """Stance labelling with API annotators (T4).
 
-Design: two full annotators (Claude, in a separate Claude Code session, and Gemini) label every item;
+Design: two full annotators (Claude, in a separate Claude Sonnet session, and Gemini) label every item;
 gpt-oss-120b on Groq is an adjudicator for Claude/Gemini disagreements and also labels the English gold set
 and, if budget remains, a 300-comment sample.
 

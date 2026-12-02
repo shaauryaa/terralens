@@ -8,7 +8,7 @@ in Hindi and Bengali, native script or Latin.
 
 Labelling (``label`` subcommand): Gemini (gemini-3.5-flash-lite, the compact annotation guideline, same as the
 main labelling) labels every generated comment without seeing the intended label. Claude labels the same
-comments independently (``labels_claude_<set>.jsonl``, written in the Claude Code session from
+comments independently (``labels_claude_<set>.jsonl``, written in a separate Claude Sonnet session from
 ``claude_todo_<set>.txt``, which shows only id and text). ``finalise`` keeps a comment only if Claude and
 Gemini agree; the agreed label is used (the intended label is kept for reference).
 
@@ -281,7 +281,7 @@ def cmd_finalise(args) -> None:
     from terralens.splits import load_splits
 
     out = {"experiment_id": "synthetic_data", "script": "scripts/synth_hard_cases.py", "seed": SEED, "timestamp": now(),
-           "config": {"generator": GEN_MODELS, "labellers": ["Claude (Claude Code session)", "gemini-3.5-flash-lite"],
+           "config": {"generator": GEN_MODELS, "labellers": ["Claude (a separate Claude Sonnet session)", "gemini-3.5-flash-lite"],
                       "rule": "keep only if Claude and Gemini agree; agreed label used"}}
     sets = {}
     for set_name in ("synthetic", "challenge"):

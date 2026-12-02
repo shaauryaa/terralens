@@ -1,7 +1,7 @@
 """Append Claude's labels for generated comments (synthetic / challenge) to labels_claude_<set>.jsonl.
 
 Input: a text file with one "<number> <F|A|N>" per line (the number of the generated id, e.g. 0007 for syn_0007),
-written in the Claude Code session from claude_todo_<set>.txt, which shows id and text only.
+written in a separate Claude Sonnet session from claude_todo_<set>.txt, which shows id and text only.
 
 Usage:
     python scripts/write_claude_labels.py --set synthetic --file labels.txt

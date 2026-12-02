@@ -19,7 +19,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 |---|---|---|---|---|
 | 2.1 | `scripts/label_llm.py prepare` | `comments_clean.csv`, `comments_removed.csv`, `data/external/climatestance_gold.csv` | Builds the shared item files (clean comments plus language-uncertain ones) and the gold-check items | `data/interim/labelling_items.csv`, `gold_items.csv`, `gold_translations.csv` |
 | 2.2 | `scripts/label_llm.py run --annotator gemini` | item files, `annotation/prompts/compact_system.md`, `GEMINI_API_KEY` | Gemini labels every item in batches, validates the JSON, retries failures | `data/interim/labels_gemini.jsonl`, `labels_gemini_gold.jsonl` |
-| 2.3 | Claude Code session (`annotation/prompts/claude_session.md`), then `scripts/label_llm.py validate --annotator claude` | the same item files | Claude labels the same items in a separate session; `validate` checks schema, coverage and duplicates | `data/interim/labels_claude.jsonl`, `labels_claude_gold.jsonl` |
+| 2.3 | a separate Claude Sonnet session (`annotation/prompts/claude_session.md`), then `scripts/label_llm.py validate --annotator claude` | the same item files | Claude labels the same items in a separate session; `validate` checks schema, coverage and duplicates | `data/interim/labels_claude.jsonl`, `labels_claude_gold.jsonl` |
 | 2.4 | `scripts/label_llm.py adjudicate` | Claude and Gemini labels, `GROQ_API_KEY` | gpt-oss-120b labels the Claude/Gemini disagreements, the English gold set and a 300-comment sample | `data/interim/labels_gptoss.jsonl`, `labels_gptoss_gold.jsonl` |
 | 2.5 | `scripts/aggregate_labels.py` | all `labels_*.jsonl` | Final label = agreement, else gpt-oss if it matches one, else split; language rule for uncertain rows; Cohen's and Fleiss' kappa; scores every annotator on the human gold set | `data/interim/labels_merged.csv`, `results/annotation_agreement.json`, `results/llm_gold_check.json` |
 | 2.6 | `scripts/make_source_a.py` | `labels_merged.csv` | Keeps rows with a final label that pass the language rule; drops three-way splits; tags = union of the agreeing annotators' tags | `data/processed/source_a.csv`, `data/interim/dropped_splits.csv` |
@@ -43,7 +43,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 4.4 | `scripts/transliterate.py` | `source_a.csv` train rows, `translated.csv` | Rule-based romanisation of part of the native-script training text (Source C); never reads val or test | `data/processed/romanised.csv` |
 | 4.5 | `scripts/synth_hard_cases.py generate` | `GEMINI_API_KEY` | Gemini writes hard comments (negation, sarcasm, implicit, code-mixed, romanised, topic-not-target) for the synthetic set and, separately, the challenge set | `data/interim/synthetic/generated_<set>.jsonl` |
 | 4.6 | `scripts/synth_hard_cases.py label` | generated comments | Gemini labels them without the intended label; writes a todo file with id and text only for Claude | `labels_gemini_<set>.jsonl`, `claude_todo_<set>.txt` |
-| 4.7 | `scripts/write_claude_labels.py` | Claude's "NNNN F/A/N" lines from the Claude Code session | Converts Claude's labels to JSONL | `data/interim/synthetic/labels_claude_<set>.jsonl` |
+| 4.7 | `scripts/write_claude_labels.py` | Claude's "NNNN F/A/N" lines from a separate Claude Sonnet session | Converts Claude's labels to JSONL | `data/interim/synthetic/labels_claude_<set>.jsonl` |
 | 4.8 | `scripts/synth_hard_cases.py finalise` | both label files | Keeps only comments where Claude and Gemini agree; reports agreement | `data/processed/synthetic.csv` (Source D), `data/challenge/challenge.csv`, `results/synthetic_data.json` |
 | 4.9 | `scripts/perturb.py` | `source_a.csv` test rows | Adds character noise (vowel drops, doubled letters, swaps) and romanises part of the native-script comments | `data/processed/test_noisy.csv` |
 | 4.10 | `scripts/near_dup_check.py` | B, C, D files; val, test, noisy test, challenge | Drops any training row that nearly duplicates a held-out comment (char 3–5-gram TF-IDF, cosine > 0.9) | B/C/D files updated in place, `results/near_dup_check.json` |
@@ -58,7 +58,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 5.4 | `notebooks/02_train_gpu_colab.ipynb` | data bundle on Google Drive | Colab alternative to 5.3: installs, unzips and runs the configs | `results/*.json`, `results/predictions/*` |
 | 5.5 | `python -m terralens.models.llm_prompt --config configs/e1_*.yaml` | config, Source A splits (few-shot examples from train only) | E1: zero- or few-shot prompting of a 4-bit instruction model; parses one label word | `results/e1_*.json`, `results/predictions/e1_*_{val,test}.csv` |
 | 5.6 | `python -m terralens.models.encoder --config configs/e2_*.yaml` (and `e3_*`, `e4_qlora`) | config, Source A splits, `extra_train` files (B/C/D) | E2/E3: fine-tunes an encoder on (claim, comment) pairs; E4: QLoRA classifier. Early stopping on val; logit offsets tuned on val; test with and without offsets; optional `--extra-eval` sets | `results/<exp_id>.json`, `results/predictions/<exp_id>_{val,test,...}.csv` |
-| 5.7 | `scripts/run_final.py` | candidate configs and their results | Picks the best config by val Macro F1, reruns it with the challenge and noisy test sets, with seeds 43 and 44, then runs E4 on the same training data | `results/final_selection.json`, `results/<best>_robust.json`, `_s43.json`, `_s44.json`, `results/e4_qlora.json` |
+| 5.7 | `legacy/run_final.py` (superseded by 5b) | candidate configs and their results | Fixed-split era: picks the best config by val Macro F1, reruns it with the challenge and noisy test sets, with seeds 43 and 44, then runs E4 on the same training data | `results/final_selection.json`, `results/<best>_robust.json`, `_s43.json`, `_s44.json`, `results/e4_qlora.json` |
 
 ## 5b. Cross-validation, selection and final fit (see docs/TRAINING.md)
 
@@ -73,6 +73,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 5b.7 | `scripts/ensemble_cv.py` | OOF files of 2–3 runs | Mean and nested-CV-weighted ensembles, scored like any CV run | `results/cv/<name>_{mean,nested}_*` |
 | 5b.8 | `scripts/cv_plan.py` (or `kaggle_jobs.py plan`) | result JSONs with measured speeds, recipe stats | Kaggle push commands for Stage A, B, C in launch order with estimated GPU minutes | `results/cv/launch_plan.json` |
 | 5b.9 | `scripts/final_fit.py --mode test-check` / `--mode all` | chosen config, CV median best epoch | Fixed-epoch fit on train + val scored once on test / on all labelled comments, saved with its model card | `results/final_test_check.json` / `results/final_fit_<exp_id>.json`, `outputs/models/<exp_id>/` |
+| 5b.10 | `scripts/diagnostics.py` | `data/processed/*.csv`, challenge set, split ids, `results/*.json`, prediction files | Dataset, selection and generalisation diagnostics (class balance, val/test agreement, offset effects) from local files only | `results/diagnostics.json` |
 
 ## 6. Analysis and reports
 
@@ -86,7 +87,10 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 6.5 | `scripts/plot_results.py` | `results/*.json` | Test Macro F1 with 95% CI per system; marks the best system on val | `reports/figures/results_macro_f1.png` |
 | 6.6 | `scripts/make_report_figures.py` | `results/*.json` (cleaning, agreement, dataset stats, E4, robustness) | Draws the progress-report figures with one class palette (pipeline, class mix, script mix, results, E4 confusion matrix, robustness) | `reports/figures/report_*.png` |
 | 6.7 | `scripts/build_report.py` | `reports/progress_report.md`, report figures | Lays out the report as an A4 PDF with reportlab and scales it until pypdf counts exactly 2 pages; `--preview` renders PNGs | `reports/progress_report.pdf` |
-| 6.8 | `scripts/demo.py` (via `scripts/demo.ps1` / `scripts/demo.sh`) | `results/dataset_stats.json`, local Source A data, cached tiny model, `results/*.json` | Live CPU demo: dataset counts, a 64-row training dry run, rebuilt results table and figure, pytest (see DEMO.md) | terminal output; `reports/results.md` and `reports/figures/results_macro_f1.png` rebuilt unchanged |
+| 6.8 | `scripts/demo.py` (via `scripts/demo.ps1` / `scripts/demo.sh`) | `results/dataset_stats.json`, `data/sample/sample_input.csv`, a saved model, `results/*.json` | Live CPU demo: dataset counts, `terralens.predict` on the 20-row sample with an Id check, rebuilt results table and figure, pytest (see DEMO.md) | terminal output; `reports/results.md` and `reports/figures/results_macro_f1.png` rebuilt unchanged |
+| 6.9 | `scripts/make_readme_tables.py` | `results/cv/*_summary.json`, `results/cv/selection_*.json`, `results/final_test_check.json`, `results/e*.json` | Writes the README results block (CV table, selected system, test check, earlier fixed-split table); missing results are shown as pending | `README.md` (between the `results:start` / `results:end` markers) |
+| 6.10 | `scripts/make_calibration_sheet.py` | `source_a.csv`, split ids, `annotation/guidelines.md` | Draws 100 Source A comments (50 Hindi, 50 Bengali, Against oversampled, all splits, seed 42) as a blind sheet for human raters | `outputs/calibration/calibration_sheet.csv`, `key.csv`, `README.txt` (not in git: comment text) |
+| 6.11 | `scripts/score_calibration.py` | filled calibration sheet(s), key, optional model predictions | Cohen's kappa, accuracy and Macro F1 of the LLM gold labels and of each model against each human rater, on all and on test-split items; inter-rater kappa | `results/human_calibration.json` |
 
 ## 7. Hosting (see docs/DEPLOYMENT.md)
 
@@ -95,6 +99,9 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 7.1 | `deploy/space/app/main.py` (uvicorn) | `TERRALENS_MODEL` (folder or Hub id) | FastAPI app: web page, `/api/health`, `/api/model`, `/api/classify`, `/api/predict-file`, `/docs` | web page, JSON, `output_<group_id>.csv` |
 | 7.2 | `scripts/build_space.py` | `deploy/space/`, needed `src/terralens` modules, architecture figure | Assembles the Docker Space folder; `--push` uploads it and sets `TERRALENS_MODEL` | `outputs/space/` |
 | 7.3 | `scripts/check_space.py` | Space id or URL, `input.csv`, optional local model | Calls every endpoint, times them, checks the returned file like the CLI, compares labels with a local run | `outputs/space_check/check_report.json` |
+| 7.4 | `scripts/push_to_hub.py` | saved model folder with `model_card.json`, `HF_TOKEN` | Uploads the model to a Hugging Face Hub model repo; writes the Hub README from the card | Hub model repo |
+| 7.5 | `scripts/make_mock_input.py` | `source_a.csv` test rows, raw comments | Mock final-evaluation file (500 Hindi + 500 Bengali, awkward Ids, empty texts, BOM) to rehearse the submission path | `outputs/mock/input.csv`, `outputs/mock/gold.csv` |
+| 7.6 | `scripts/score_predictions.py` | `output_11.csv`, gold file | Checks the Id sequence and scores Macro F1, Against F1, accuracy, per class and per language | terminal output |
 
 ## Library modules (`src/terralens/`)
 
@@ -110,6 +117,9 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | `reporting.py` | metrics, predictions | Writes `results/<exp_id>.json` with config, seed, environment and metrics; writes prediction CSVs | JSON, CSV | 5.1, 5.5, 5.6 |
 | `robustness.py` | result JSONs with extra-eval sets | `evaluate_robustness` (see 6.1) | robustness JSON | 6.1 |
 | `predict.py` | `input.csv` (`Id,text`; CSV with comma / semicolon / tab, or `.xlsx`) and a model | `python -m terralens.predict`: predicts every row and writes and verifies `output_<group_id>.csv` (`Id,label`) | CSV | final prediction file |
+| `inference.py` | saved model folder(s) or Hub ids | `load_predictor`: loads an encoder, a QLoRA adapter or an ensemble and returns probabilities in `LABELS` order | predictor object | `predict.py`, `serving.py` |
+| `model_card.py` | trained model, config, CV references | Writes and reads `model_card.json` (model type, base model, label order, max length, role) and the Hub README | model folder files | `models/encoder.py`, `inference.py`, `scripts/push_to_hub.py` |
+| `model_inputs.py` | raw comments, tokenizer | One input builder for training and prediction (cleaning, claim pairing or prompt formatting, tokenisation) so both produce identical token ids | token ids | `models/encoder.py`, `inference.py` |
 | `serving.py` | a loaded predictor, one comment or an uploaded file | Functions behind the web app: classify with probabilities and leave-one-word-out word importances; check an upload (type, size, rows) and run `predict.run_file` on it | dicts, `output_<group_id>.csv` | `deploy/space/app/main.py` |
 | `cv.py` | pool, folds, OOF predictions | Fold assignment, video bootstrap, balanced-prior Macro F1, selection score and rule, ensemble weights | folds, statistics | 5b.1, 5b.4–5b.7 |
 | `cv_summary.py` | OOF files, fold JSONs | CV summaries, paired comparisons, selection, the CV report | JSON, Markdown | 5b.6, 5b.7 |
@@ -118,5 +128,5 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | `models/llm_prompt.py` | config | E1 prompting (see 5.5) | results JSON, predictions | 5.5 |
 | `models/encoder.py` | config | E2–E4 training and evaluation (see 5.6) | results JSON, predictions | 5.6, 5.7 |
 
-`legacy/` holds the early TF-IDF baseline (`legacy/baselines.py`, `legacy/predict_tfidf.py`). It is kept for
+`legacy/` holds the early TF-IDF baseline (`legacy/baselines.py`, `legacy/predict_tfidf.py`), the SemEval EDA notebook and report, and `legacy/run_final.py`. It is kept for
 reference only and is not part of this pipeline or of any results table.

@@ -1,0 +1,168 @@
+"""Write the results block of README.md from results/*.json only (no other source of numbers).
+
+The block sits between the markers ``<!-- results:start -->`` and ``<!-- results:end -->`` and holds
+    1. Cross-validation (5 video-grouped folds of train + val): pooled out-of-fold Macro F1 [video-bootstrap 95% CI],
+       Against F1, balanced-prior Macro F1, selection score and Macro F1 per language, from
+       results/cv/<exp_id>_summary.json; the chosen system from results/cv/selection_final.json (else
+       selection_stage_a.json). Planned systems without a summary file are shown as "pending".
+    2. Test check of the selected system (results/final_test_check.json), scored once; "pending" until it exists.
+    3. The earlier fixed-split comparison (results/e0_* to e4_*.json): validation and test Macro F1.
+
+Usage:
+    python scripts/make_readme_tables.py
+    python scripts/make_readme_tables.py --limit 3      # dry run: print the block (first 3 CV rows), do not write
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "results"
+README = ROOT / "README.md"
+START, END = "<!-- results:start -->", "<!-- results:end -->"
+SEED = 42  # no randomness here; kept for the project convention
+
+PLANNED_CV = [
+    ("cv_mmbert_r0", "mmBERT base, R0: YouTube comments only"),
+    ("cv_mmbert_r1", "mmBERT base, R1: + up to 1,500 extra rows (25/10/65 class mix)"),
+    ("cv_mmbert_r2", "mmBERT base, R2: + up to 600 extra Against rows"),
+    ("cv_mmbert_r3", "mmBERT base, R3: + all extra data, loss weight 0.3"),
+    ("cv_mmbert_r4", "mmBERT base, R4: 1 epoch on extra data, then YouTube only"),
+    ("cv_mmbert_r5", "mmBERT base, R5: + all extra data except Kaggle \"Anti\" tweets"),
+    ("cv_qlora_r0", "QLoRA Qwen3-4B, R0"),
+    ("cv_qwen3_8b_5shot", "Qwen3-8B 4-bit, 5-shot prompt (no training)"),
+]
+FIXED_SPLIT = [
+    ("e0_majority", "E0", "Majority class (floor)"),
+    ("e1_qwen3_8b_0shot", "E1", "Qwen3-8B, zero-shot"),
+    ("e1_qwen3_8b_5shot", "E1", "Qwen3-8B, 5-shot"),
+    ("e1_gemma3_12b_0shot", "E1", "Gemma 3 12B, zero-shot"),
+    ("e1_gemma3_12b_5shot", "E1", "Gemma 3 12B, 5-shot"),
+    ("e2_xlmr", "E2", "XLM-R base"),
+    ("e2_muril", "E2", "MuRIL base"),
+    ("e2_indicbertv2", "E2", "IndicBERT v2"),
+    ("e2_mmbert", "E2", "mmBERT base"),
+    ("e3_best_plus_b", "E3", "mmBERT + translated (B)"),
+    ("e3_best_plus_bcd", "E3", "mmBERT + B + romanised + synthetic"),
+    ("e4_qlora", "E4", "QLoRA Qwen3-4B"),
+]
+PENDING = "pending"
+
+
+def read(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def f3(x) -> str:
+    return PENDING if x is None else f"{x:.3f}"
+
+
+def with_ci(value, ci) -> str:
+    if value is None:
+        return PENDING
+    return f"{value:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]" if ci else f"{value:.3f}"
+
+
+def lang(m: dict, k: str):
+    return ((m.get("by_lang") or {}).get(k) or {}).get("macro_f1")
+
+
+def cv_rows(results: Path) -> tuple[list[list[str]], str | None]:
+    cv = results / "cv"
+    planned = dict(PLANNED_CV)
+    found = {p.stem[: -len("_summary")]: p for p in sorted(cv.glob("*_summary.json"))}
+    order = [e for e, _ in PLANNED_CV] + sorted(e for e in found if e not in planned)
+    sel = read(cv / "selection_final.json") or read(cv / "selection_stage_a.json") or {}
+    chosen = sel.get("chosen")
+    rows = []
+    for e in order:
+        s = read(found[e]) if e in found else None
+        if s and s.get("dry_run"):
+            s = None
+        name = planned.get(e) or (s or {}).get("model_name") or e
+        if s is None:
+            rows.append([f"`{e}`", name] + [PENDING] * 6)
+            continue
+        p = s["pooled"]
+        ci = (p.get("ci95_video") or {}).get("macro_f1")
+        mark = " (selected)" if e == chosen else ""
+        rows.append([f"`{e}`{mark}", name, with_ci(p["macro_f1"], ci), f3(p.get("against_f1")),
+                     f3((s.get("balanced_prior") or {}).get("mean")), f3(s.get("selection_score")),
+                     f3(lang(p, "hi")), f3(lang(p, "bn"))])
+    return rows, chosen
+
+
+def test_rows(results: Path) -> list[list[str]]:
+    d = read(results / "final_test_check.json")
+    m = (d or {}).get("test")
+    if not m:
+        return [["selected system", PENDING, PENDING, PENDING, PENDING, PENDING]]
+    ci = m.get("ci95") or {}
+    name = (d.get("config") or {}).get("exp_id") or d.get("experiment_id", "selected system")
+    return [[f"`{name}`", with_ci(m["macro_f1"], ci.get("macro_f1")), with_ci(m.get("against_f1"), ci.get("against_f1")),
+             f3(m.get("accuracy")), f3(lang(m, "hi")), f3(lang(m, "bn"))]]
+
+
+def fixed_rows(results: Path) -> list[list[str]]:
+    rows = []
+    for e, code, name in FIXED_SPLIT:
+        d = read(results / f"{e}.json")
+        v, t = (d or {}).get("val") or {}, (d or {}).get("test") or {}
+        rows.append([code, name, f3(v.get("macro_f1")), with_ci(t.get("macro_f1"), (t.get("ci95") or {}).get("macro_f1")),
+                     f3(t.get("against_f1"))])
+    return rows
+
+
+def table(head: list[str], rows: list[list[str]], right_from: int) -> list[str]:
+    align = ["---" if i < right_from else "---:" for i in range(len(head))]
+    return ["| " + " | ".join(head) + " |", "| " + " | ".join(align) + " |"] + ["| " + " | ".join(r) + " |" for r in rows]
+
+
+def build_block(results: Path = RESULTS, limit: int | None = None) -> str:
+    cv, chosen = cv_rows(results)
+    if limit:
+        cv = cv[:limit]
+    lines = [START, "", "*Generated by `scripts/make_readme_tables.py` from `results/`; do not edit by hand.*", "",
+             "**Cross-validation** (5 video-grouped folds of train + val; pooled out-of-fold predictions; 95% CI from "
+             "1,000 video-bootstrap draws). Selection score = mean of pooled and balanced-prior Macro F1. Full report: "
+             "[reports/cv_results.md](reports/cv_results.md).", ""]
+    lines += table(["System", "Model and data recipe", "Macro F1 [95% CI]", "Against F1", "Balanced-prior Macro F1",
+                    "Selection score", "Hindi Macro F1", "Bengali Macro F1"], cv, 2)
+    lines += ["", f"Selected system: {f'`{chosen}`' if chosen else PENDING}.", "",
+              "**Test check** of the selected system (the untouched test split: 538 comments, 10 videos; scored once):", ""]
+    lines += table(["System", "Macro F1 [95% CI]", "Against F1 [95% CI]", "Accuracy", "Hindi Macro F1",
+                    "Bengali Macro F1"], test_rows(results), 1)
+    lines += ["", "**Earlier fixed-split comparison** (train / val / test split; models chosen on validation; full "
+              "tables in [reports/results.md](reports/results.md)):", ""]
+    lines += table(["Exp", "System", "Val Macro F1", "Test Macro F1 [95% CI]", "Test Against F1"], fixed_rows(results), 2)
+    lines += ["", END]
+    return "\n".join(lines)
+
+
+def replace_block(text: str, block: str) -> str:
+    if START not in text or END not in text:
+        raise ValueError(f"README has no {START} ... {END} block")
+    head, rest = text.split(START, 1)
+    return head + block + rest.split(END, 1)[1]
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--limit", type=int, default=None, help="dry run: print the block with the first N CV rows")
+    args = p.parse_args(argv)
+    block = build_block(limit=args.limit)
+    if args.limit:
+        print(block)
+        return
+    README.write_text(replace_block(README.read_text(encoding="utf-8"), block), encoding="utf-8")
+    print(f"wrote the results block of {README.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

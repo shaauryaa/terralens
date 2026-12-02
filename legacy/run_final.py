@@ -1,4 +1,6 @@
-"""Pick the best encoder configuration by VALIDATION Macro F1 and run the follow-up experiments (6c, 6d, 6f).
+"""Superseded by 5-fold cross-validation selection (scripts/aggregate_cv.py); kept for the record.
+
+Pick the best encoder configuration by VALIDATION Macro F1 and run the follow-up experiments (6c, 6d, 6f).
 
 Candidates: results/<exp_id>.json for every config given with --candidates (seed-42 runs). The best one by val
 Macro F1 (test is never looked at) is then run
@@ -8,8 +10,8 @@ Macro F1 (test is never looked at) is then run
 Writes results/final_selection.json with the candidates' val scores and the choice.
 
 Usage:
-    python scripts/run_final.py --candidates configs/e2_mmbert.yaml configs/e3_best_plus_b.yaml configs/e3_best_plus_bcd.yaml
-    python scripts/run_final.py --candidates ... --limit 1       # dry run: print the plan only
+    python legacy/run_final.py --candidates configs/e2_mmbert.yaml configs/e3_best_plus_b.yaml configs/e3_best_plus_bcd.yaml
+    python legacy/run_final.py --candidates ... --limit 1       # dry run: print the plan only
 """
 
 from __future__ import annotations

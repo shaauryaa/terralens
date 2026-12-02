@@ -51,7 +51,7 @@ MERGED_CSV = INTERIM / "labels_merged.csv"
 AGREEMENT_JSON = ROOT / "results" / "annotation_agreement.json"
 GOLD_JSON = ROOT / "results" / "llm_gold_check.json"
 ANNOTATORS = ["claude", "gemini", "gptoss"]
-MODELS = {"claude": "Claude (separate Claude Code session, Sonnet)", "gemini": "gemini-3.5-flash-lite",
+MODELS = {"claude": "Claude (a separate Claude Sonnet session)", "gemini": "gemini-3.5-flash-lite",
           "gptoss": "openai/gpt-oss-120b (Groq, reasoning medium)"}
 # Claude's second pass on the Hindi / Bengali gold translations (labelled from the translated text alone).
 # Its records replace the first-pass hi / bn records in labels_claude_gold.jsonl.

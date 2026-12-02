@@ -1,45 +1,57 @@
-# CPU / laptop requirements. On the Colab T4 install requirements-gpu.txt instead (it includes this file).
+# CPU / laptop requirements, pinned to the versions the code and tests were run with
+# (Windows 11 laptop, Python 3.11.9, no CUDA).
+# torch: install the CPU build with
+#   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+# GPU training on Kaggle uses requirements-gpu.txt instead.
 
 # Core data handling
-pandas>=2.0
-numpy>=1.24
-pyyaml>=6.0
-python-dotenv>=1.0          # loads API keys from .env
+pandas==3.0.6
+numpy==2.4.6
+PyYAML==6.0.3
+python-dotenv==1.2.4        # loads API keys from .env
 
 # Preprocessing
-emoji>=2.8
-regex>=2023.0
-ftfy>=6.1                   # mojibake repair of the Kaggle tweets (T9)
-indic-nlp-library>=0.92     # Devanagari -> Bengali fallback in scripts/translate.py
+emoji==2.16.0
+regex==2026.9.29
+ftfy==6.3.1                 # mojibake repair of the Kaggle tweets
+indic-nlp-library==0.92     # Devanagari -> Bengali fallback in scripts/translate.py
 
 # Metrics (terralens.evaluate) and splits
-scikit-learn>=1.3
+scikit-learn==1.9.1
 
 # Data collection and LLM annotation
-google-api-python-client>=2.100   # YouTube Data API v3
-google-genai>=1.0                 # Gemini annotator
-groq>=0.9                         # Llama annotator on Groq
+google-api-python-client==2.202.0   # YouTube Data API v3
+google-genai==3.4.0                 # Gemini annotator
+groq==1.7.0                         # gpt-oss-120b adjudicator on Groq
 
 # Hugging Face
-transformers>=4.40
-torch>=2.1
-accelerate>=0.26            # required by transformers.Trainer, also on CPU
-datasets>=2.14
-evaluate>=0.4
+torch==2.15.0
+transformers==5.23.0
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface_hub==2.2.0
+accelerate==1.16.0
+datasets==5.1.0
+peft==0.21.3                # loads QLoRA adapters for CPU prediction
 
-# Plotting / EDA
-matplotlib>=3.7
-seaborn>=0.13
-ipykernel>=6.0      # run notebooks
-nbconvert>=7.0      # jupyter nbconvert --execute
+# Web app and API (deploy/space; same pins as deploy/space/requirements.txt)
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+pydantic==2.14.3
+httpx==0.28.1               # FastAPI TestClient in tests/
 
-# Progress report PDF (scripts/build_report.py); pymupdf only renders page previews
-reportlab>=4.0
-pypdf>=4.0
-pymupdf>=1.24
+# Plotting, notebooks and reports
+matplotlib==3.11.2
+seaborn==0.13.2
+ipykernel==7.4.0
+nbconvert==7.17.2
+reportlab==5.1.0
+pypdf==7.1.1
+pymupdf==2.1
 
 # Kaggle GPU jobs (scripts/kaggle_jobs.py)
-kaggle>=1.7
+kaggle==2.2.5
 
 # Testing
-pytest>=7.4
+pytest==9.1.1
