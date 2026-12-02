@@ -1,0 +1,126 @@
+{
+  "experiment_id": "final_fit_cv_mmbert_r0_safetynet",
+  "timestamp": "2026-12-02T07:55:54+00:00",
+  "kind": "final_all",
+  "exp_id_base": "cv_mmbert_r0_safetynet",
+  "mode": "all",
+  "role": "safety_net",
+  "config": {
+    "claim": "Climate change and global warming is a serious concern.",
+    "max_length": 128,
+    "lr": 2e-05,
+    "batch_size": 32,
+    "grad_accum": 1,
+    "epochs": 5,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "fp16": true,
+    "class_weighted": true,
+    "early_stopping_patience": 1,
+    "eval_every": 1.0,
+    "seed": 42,
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "near_dup_check": true,
+    "eval_batch_size": 64,
+    "n_boot": 1000,
+    "extra_eval": {},
+    "final_extra_eval": {
+      "challenge": "data/challenge/challenge.csv",
+      "test_noisy": "data/processed/test_noisy.csv"
+    },
+    "exp_suffix": "_safetynet",
+    "recipe": "r0",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "cost": 0
+  },
+  "recipe": {
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "recipe": "r0"
+  },
+  "seed": 42,
+  "epochs": 3.0,
+  "schedule_epochs": 5.0,
+  "early_stopping": false,
+  "offsets": null,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "cv_reference": null,
+  "data": {
+    "train": 3825,
+    "train_by_source": {
+      "youtube": 3825
+    },
+    "train_label": {
+      "Favour": 814,
+      "Against": 100,
+      "None": 2911
+    },
+    "stage1": 0,
+    "recipe_report": {
+      "source_a_train": 3825,
+      "extra_loaded": 0,
+      "dropped_romanised_copies_of_held_out": 0,
+      "dropped_matching_held_out": {
+        "exact": 0,
+        "near_dup": 0
+      },
+      "recipe": {
+        "rows_in": 0,
+        "rows_out": 0
+      },
+      "two_stage_epochs": 0,
+      "train_rows": 3825,
+      "train_mix": {
+        "Favour": 0.2128,
+        "Against": 0.0261,
+        "None": 0.761
+      },
+      "train_label": {
+        "Favour": 814,
+        "Against": 100,
+        "None": 2911
+      },
+      "stage1_rows": 0,
+      "stage1_mix": null,
+      "extra_rows_used": 0
+    },
+    "class_weights": [
+      1.5663,
+      12.75,
+      0.438
+    ],
+    "source_a_rows": 3825,
+    "source_a_splits": "train+val+test (all labelled)"
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "stage": "main",
+      "train_loss": 1.0921,
+      "epoch_seconds": 54.8
+    },
+    {
+      "epoch": 2.0,
+      "stage": "main",
+      "train_loss": 0.6164,
+      "epoch_seconds": 51.0
+    },
+    {
+      "epoch": 3.0,
+      "stage": "main",
+      "train_loss": 0.2161,
+      "epoch_seconds": 49.6
+    }
+  ],
+  "seconds_total": 158.8
+}
