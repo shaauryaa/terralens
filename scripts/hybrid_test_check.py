@@ -16,6 +16,7 @@ reuses the cache. Keys come from .env (GEMINI_API_KEY, GROQ_API_KEY) and are nev
 
 Usage:
     python scripts/hybrid_test_check.py --providers gemini groq
+    python scripts/hybrid_test_check.py --prefetch       # API calls only, answers cached, nothing scored
     python scripts/hybrid_test_check.py --limit 10      # dry run: 10 VAL comments, uniform local scores,
                                                          # output in outputs/hybrid/ (no results file)
 """
@@ -107,12 +108,30 @@ def parse_args(argv=None):
     p.add_argument("--limit", type=int, help="dry run on N validation comments with uniform local scores")
     p.add_argument("--seed", type=int, default=SEED)
     p.add_argument("--force", action="store_true", help="overwrite results/hybrid_test_check.json")
+    p.add_argument("--prefetch", action="store_true",
+                   help="only ask the LLM API for the test comments and cache the answers in outputs/hybrid/ "
+                        "(no local scores needed, no gold labels read, no results file written); the later "
+                        "full run reuses the cache")
     return p.parse_args(argv)
+
+
+def prefetch(args) -> None:
+    """Call each provider once on the test texts and cache the answers; scores nothing."""
+    df = load_splits()["test"]
+    ids, texts = list(df["id"]), list(df["text"])
+    for provider in args.providers:
+        labels, rep = llm_labels(provider, texts, ids, OUT_DIR / f"{provider}_test_labels.json", args.max_seconds)
+        answered = sum(lab is not None for lab in labels)
+        print(f"{provider}: answered {answered}/{len(ids)}, {rep['requests']} requests, {rep['seconds']} s, "
+              f"stopped={rep['stopped']}, errors={len(rep['errors'])}")
 
 
 def main(argv=None) -> None:
     args = parse_args(argv)
     np.random.seed(args.seed)
+    if args.prefetch:
+        prefetch(args)
+        return
     splits = load_splits()
     if args.limit:
         df = splits["val"].sample(min(args.limit, len(splits["val"])), random_state=args.seed).reset_index(drop=True)

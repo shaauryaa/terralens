@@ -31,3 +31,22 @@ def test_dry_run_writes_metrics(tmp_path, monkeypatch):
     # uniform local scores: every answered row takes the LLM label, the rest the first label (Favour)
     assert v["labels_changed_by_llm"] == 3
     assert "macro_f1" in v["hybrid"] and "balanced_prior" in v["hybrid"] and "caveat" in out
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "splits" / "test_ids.txt").is_file(), reason="splits not present")
+def test_prefetch_caches_without_results(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_labels(provider, texts, ids, cache, max_seconds):
+        seen[provider] = (len(ids), cache.name)
+        return [None] * len(ids), {"requests": 0, "seconds": 0.0, "stopped": None, "errors": []}
+
+    monkeypatch.setattr(htc, "llm_labels", fake_labels)
+    monkeypatch.setattr(htc, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(htc, "RESULT", tmp_path / "hybrid_test_check.json")
+    try:
+        htc.main(["--prefetch", "--providers", "gemini", "groq"])
+    except SystemExit as e:  # source data not present on this machine
+        pytest.skip(str(e))
+    assert seen["gemini"][1] == "gemini_test_labels.json" and seen["groq"][1] == "groq_test_labels.json"
+    assert seen["gemini"][0] > 0 and not (tmp_path / "hybrid_test_check.json").exists()
