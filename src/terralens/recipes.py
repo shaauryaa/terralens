@@ -15,6 +15,9 @@ Every option is a config key, so each data recipe is a YAML file and never a cod
     extra_weight         per-row loss weight for every non-YouTube row (YouTube rows weigh 1.0)
     class_weights_from   "all" (default: every training row) or "youtube" (Source A training rows only)
     two_stage_epochs     > 0: first train that many epochs on the extra rows only, then fine-tune on Source A only
+    label_corrections    CSV (id, old, new, reviewer) from scripts/apply_label_review.py: human label corrections
+                         applied to Source A TRAINING rows and their romanised copies only. Ids in the test split are
+                         never changed, and held-out (validation / test) rows are never touched.
 
 ``source_dataset`` (the origin of each extra row) comes from the file: translated.csv has it; a romanised row
 inherits it from the row it was romanised from (``src_id``): a translated row's dataset, or "youtube_romanised" for
@@ -41,7 +44,8 @@ ROOT = Path(__file__).resolve().parents[2]
 TRANSLATED = ROOT / "data" / "processed" / "translated.csv"
 META = ["src_id", "src_source", "source_dataset", "file"]
 RECIPE_KEYS = ("extra_train", "extra_exclude", "extra_only_labels", "extra_caps", "extra_priority", "extra_max_rows", "extra_weight",
-               "class_weights_from", "two_stage_epochs", "recipe", "distill_from", "distill_alpha")
+               "class_weights_from", "two_stage_epochs", "recipe", "distill_from", "distill_alpha",
+               "label_corrections")
 YOUTUBE = "youtube"
 
 
@@ -227,6 +231,46 @@ def guard_extra(extra: pd.DataFrame, a_train: pd.DataFrame, held: dict[str, pd.D
     return extra, report
 
 
+def load_label_corrections(path) -> pd.DataFrame:
+    """id, old, new (and reviewer) from scripts/apply_label_review.py; labels checked."""
+    df = pd.read_csv(_resolve(path), dtype=str, keep_default_na=False)
+    missing = {"id", "old", "new"} - set(df.columns)
+    if missing:
+        raise ValueError(f"label_corrections file lacks columns {sorted(missing)}")
+    bad = df[~df["old"].isin(LABELS) | ~df["new"].isin(LABELS)]
+    if len(bad):
+        raise ValueError(f"label_corrections: invalid label in row id={bad['id'].iloc[0]}")
+    if df["id"].duplicated().any():
+        raise ValueError("label_corrections: duplicated id")
+    return df
+
+
+def apply_label_corrections(a_train: pd.DataFrame, extra: pd.DataFrame, corr: pd.DataFrame,
+                            protected_ids=None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """Relabel Source A training rows (by ``id``) and romanised copies of them (``src_id``, source_dataset
+    "youtube_romanised"). A row is changed only when its current label equals ``old``. ``protected_ids`` (default:
+    the test split) are never changed. Returns (a_train, extra, report)."""
+    from terralens.splits import read_ids
+
+    protected = set(read_ids("test")) if protected_ids is None else set(protected_ids)
+    corr = corr[~corr["id"].isin(protected)]
+    old, new = dict(zip(corr["id"], corr["old"])), dict(zip(corr["id"], corr["new"]))
+    a = a_train.copy()
+    hit_a = a["id"].map(old).eq(a["label"]) & ~a["id"].isin(protected)
+    a.loc[hit_a, "label"] = a.loc[hit_a, "id"].map(new)
+    extra = extra.copy()
+    n_extra = 0
+    if len(extra) and "src_id" in extra.columns:
+        is_copy = extra["source_dataset"].astype(str).eq("youtube_romanised") if "source_dataset" in extra.columns \
+            else pd.Series(True, index=extra.index)
+        hit_e = is_copy & extra["src_id"].map(old).eq(extra["label"]) & ~extra["src_id"].isin(protected)
+        extra.loc[hit_e, "label"] = extra.loc[hit_e, "src_id"].map(new)
+        n_extra = int(hit_e.sum())
+    report = {"corrections_in_file": int(len(new)), "source_a_rows_changed": int(hit_a.sum()),
+              "romanised_copies_changed": n_extra}
+    return a, extra, report
+
+
 def build_training_data(cfg: dict, a_train: pd.DataFrame, held: dict[str, pd.DataFrame],
                         near_dup: bool = True, seed: int | None = None, guarded: pd.DataFrame | None = None) -> dict:
     """{"train": rows for the main stage, "stage1": rows for the first stage (two-stage only, else empty),
@@ -244,8 +288,11 @@ def build_training_data(cfg: dict, a_train: pd.DataFrame, held: dict[str, pd.Dat
         report["guards"] = "precomputed"
     extra, rep_r = apply_recipe(extra, cfg, seed)
     report["recipe"] = rep_r
-    extra = extra[COLUMNS + ["source_dataset"]]
     a = a_train.copy()
+    if cfg.get("label_corrections"):
+        a, extra, report["label_corrections"] = apply_label_corrections(
+            a, extra, load_label_corrections(cfg["label_corrections"]))
+    extra = extra[COLUMNS + ["source_dataset"]]
     a["source_dataset"] = YOUTUBE
     two_stage = int(cfg.get("two_stage_epochs") or 0)
     if two_stage > 0:
