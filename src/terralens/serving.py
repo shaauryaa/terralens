@@ -1,0 +1,196 @@
+"""Functions behind the hosted web app (deploy/space): classify one comment, explain it, predict a whole file.
+
+Everything goes through the same code as the command line (``terralens.predict.predict_texts`` and ``run_file``),
+so the web app and ``python -m terralens.predict`` write identical ``output_<group_id>.csv`` files with the same
+Id checks.
+
+Usage (from Python):
+    from terralens.inference import load_predictor
+    from terralens.serving import classify, predict_upload
+    predictor = load_predictor(["outputs/models/cv_mmbert_r0_safetynet"], device="cpu")
+    classify(predictor, "जलवायु परिवर्तन एक गंभीर खतरा है")
+    predict_upload(predictor, open("input.csv", "rb").read(), "input.csv", group_id=11, work_dir="tmp")
+"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+from terralens import CLAIM, LABELS, __version__
+
+MAX_ROWS = 5000
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_TEXT_CHARS = 5000
+MAX_OCCLUSION_WORDS = 60
+ALLOWED_SUFFIXES = (".csv", ".xlsx")
+
+
+class RequestError(ValueError):
+    """A problem with the user's input (shown to the user as is)."""
+
+
+def model_reference_list(value: str | None) -> list[str]:
+    """``TERRALENS_MODEL`` value -> list of model references (comma-separated for an ensemble)."""
+    refs = [r.strip() for r in (value or "").split(",") if r.strip()]
+    if not refs:
+        raise RequestError("TERRALENS_MODEL is not set: give a model folder or Hub repo id (comma-separated for an "
+                           "ensemble)")
+    return refs
+
+
+def set_cpu_threads() -> int:
+    """Use every CPU core for torch (the free Space has 2)."""
+    import torch
+
+    n = max(1, os.cpu_count() or 1)
+    torch.set_num_threads(n)
+    return n
+
+
+def _cards(predictor) -> list[dict]:
+    if hasattr(predictor, "members"):
+        return [c for m in predictor.members for c in _cards(m)]
+    card = getattr(predictor, "card", None)
+    return [card] if card else []
+
+
+def model_info(predictor) -> dict:
+    """Name, type, base model and the metrics recorded in the model card(s) (nothing is computed here)."""
+    cards = _cards(predictor)
+    members = []
+    for c in cards:
+        td = c.get("training_data") or {}
+        members.append({
+            "exp_id": c.get("exp_id"), "model_type": c.get("model_type"), "base_model": c.get("base_model"),
+            "role": c.get("role"), "seed": c.get("seed"), "max_length": c.get("max_length"),
+            "val_metrics": c.get("val_metrics"), "reported_metrics": c.get("reported_metrics"),
+            "training_rows": td.get("rows"), "training_rows_by_source": td.get("rows_by_source"),
+            "training_rows_by_label": td.get("rows_by_label"), "training_note": c.get("training_note"),
+            "created": c.get("created"),
+        })
+    weights = getattr(predictor, "weights", None)
+    return {"name": getattr(predictor, "name", "model"), "version": __version__, "labels": list(LABELS),
+            "claim": CLAIM, "ensemble": hasattr(predictor, "members"),
+            "weights": [round(float(w), 4) for w in weights] if weights is not None else None,
+            "members": members}
+
+
+def _check_text(text) -> str:
+    if not isinstance(text, str):
+        raise RequestError("text must be a string")
+    if len(text) > MAX_TEXT_CHARS:
+        raise RequestError(f"text is {len(text)} characters long; the limit is {MAX_TEXT_CHARS}")
+    return text
+
+
+def words_of(text: str) -> list[str]:
+    """Whitespace-separated tokens, in order (punctuation stays attached, as the reader sees it)."""
+    return text.split()
+
+
+def word_importance(predictor, text: str, label: str, max_words: int = MAX_OCCLUSION_WORDS) -> list[dict]:
+    """Leave-one-word-out occlusion: drop in P(label) when each word is removed (positive = supports the label).
+
+    Only the first ``max_words`` words are scored; later words get ``weight`` None. All variants are scored in one
+    batch. Words whose removal leaves no text get weight 0.
+    """
+    from terralens.preprocess import model_text
+
+    words = words_of(text)
+    if not words:
+        return []
+    k = LABELS.index(label)
+    n = min(len(words), max_words)
+    variants, slots = [text], []
+    for i in range(n):
+        v = " ".join(words[:i] + words[i + 1:])
+        if model_text(v).strip():
+            slots.append(i)
+            variants.append(v)
+    proba = predictor.predict_proba(variants)
+    base = float(proba[0][k])
+    weights = [0.0] * n + [None] * (len(words) - n)
+    for j, i in enumerate(slots, start=1):
+        weights[i] = round(base - float(proba[j][k]), 4)
+    return [{"word": w, "weight": wt} for w, wt in zip(words, weights)]
+
+
+def classify(predictor, text, explain: bool = True) -> dict:
+    """Label, the three probabilities (in LABELS order) and, optionally, word importances for one comment.
+
+    Text that is empty after cleaning (only links, mentions or spaces) gets ``None`` without running the model, as
+    in ``terralens.predict``; then ``probabilities`` is None.
+    """
+    from terralens.predict import EMPTY_LABEL
+    from terralens.preprocess import model_text
+
+    text = _check_text(text)
+    if not model_text(text).strip():
+        return {"label": EMPTY_LABEL, "probabilities": None, "words": [], "empty": True,
+                "note": "The comment is empty after cleaning (only links, mentions or spaces), so it gets None."}
+    proba = predictor.predict_proba([text])[0]
+    label = LABELS[int(proba.argmax())]
+    out = {"label": label, "probabilities": {lab: round(float(p), 6) for lab, p in zip(LABELS, proba)},
+           "words": [], "empty": False}
+    if explain:
+        out["words"] = word_importance(predictor, text, label)
+    return out
+
+
+def _upload_name(filename: str | None) -> str:
+    name = Path(filename or "input.csv").name
+    suffix = Path(name).suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:
+        raise RequestError(f"'{name}' is not a .csv or .xlsx file; upload input.csv with the columns Id and text")
+    return "input" + suffix
+
+
+def predict_upload(predictor, data: bytes, filename: str | None, group_id: int = 11,
+                   work_dir: str | Path | None = None, max_rows: int = MAX_ROWS) -> tuple[Path, dict]:
+    """Write ``data`` to ``work_dir``, check it, run ``terralens.predict.run_file`` and return (output path, summary).
+
+    Raises RequestError for a bad upload (wrong type, too large, too many rows, missing columns, a failed output
+    check). The output file passes exactly the checks of the command line; on a failed check no file is returned.
+    """
+    from terralens.predict import SubmissionError, read_input, run_file
+
+    if not isinstance(group_id, int) or isinstance(group_id, bool) or not 0 <= group_id <= 9999:
+        raise RequestError("group id must be a whole number from 0 to 9999")
+    if not data:
+        raise RequestError("the uploaded file is empty; the input must have the columns Id and text")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise RequestError(f"the file is {len(data) / 1e6:.1f} MB; the limit is {MAX_UPLOAD_BYTES / 1e6:.0f} MB")
+    work = Path(work_dir) if work_dir is not None else Path(tempfile.mkdtemp(prefix="terralens_"))
+    work.mkdir(parents=True, exist_ok=True)
+    src = work / _upload_name(filename)
+    src.write_bytes(data)
+    try:
+        n = len(read_input(src))
+    except (ValueError, FileNotFoundError) as e:
+        raise RequestError(str(e).replace(str(src), "the uploaded file")) from e
+    if n == 0:
+        raise RequestError("the file has a header but no rows")
+    if n > max_rows:
+        raise RequestError(f"the file has {n} rows; the web app accepts at most {max_rows}. Split the file or use "
+                           f"the command line (python -m terralens.predict)")
+    try:
+        rep = run_file(predictor, src, work, group_id)
+    except (SubmissionError, ValueError) as e:
+        raise RequestError(str(e).replace(str(src), "the uploaded file")) from e
+    out = Path(rep["output"])
+    warnings = []
+    if rep["duplicate_ids"]:
+        warnings.append(f"{len(rep['duplicate_ids'])} duplicate Ids; every row was kept")
+    if rep["joined_rows"]:
+        warnings.append(f"{rep['joined_rows']} rows had extra unquoted fields that were joined back into the text")
+    if rep["empty_text_rows"]:
+        warnings.append(f"{rep['empty_text_rows']} rows with empty text were labelled None")
+    if rep["empty_after_cleaning_rows"]:
+        warnings.append(f"{rep['empty_after_cleaning_rows']} rows with only links or mentions were labelled None")
+    summary = {"file": out.name, "rows": rep["rows"], "seconds": rep["seconds"],
+               "rows_per_second": rep["rows_per_second"], "label_counts": rep["label_counts"],
+               "duplicate_id_count": len(rep["duplicate_ids"]), "warnings": warnings,
+               "checks_passed": rep["checks_passed"], "model": getattr(predictor, "name", "model")}
+    return out, summary

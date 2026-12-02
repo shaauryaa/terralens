@@ -88,6 +88,14 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 6.7 | `scripts/build_report.py` | `reports/progress_report.md`, report figures | Lays out the report as an A4 PDF with reportlab and scales it until pypdf counts exactly 2 pages; `--preview` renders PNGs | `reports/progress_report.pdf` |
 | 6.8 | `scripts/demo.py` (via `scripts/demo.ps1` / `scripts/demo.sh`) | `results/dataset_stats.json`, local Source A data, cached tiny model, `results/*.json` | Live CPU demo: dataset counts, a 64-row training dry run, rebuilt results table and figure, pytest (see DEMO.md) | terminal output; `reports/results.md` and `reports/figures/results_macro_f1.png` rebuilt unchanged |
 
+## 7. Hosting (see docs/DEPLOYMENT.md)
+
+| Step | Script | Input | What it does | Output |
+|---|---|---|---|---|
+| 7.1 | `deploy/space/app/main.py` (uvicorn) | `TERRALENS_MODEL` (folder or Hub id) | FastAPI app: web page, `/api/health`, `/api/model`, `/api/classify`, `/api/predict-file`, `/docs` | web page, JSON, `output_<group_id>.csv` |
+| 7.2 | `scripts/build_space.py` | `deploy/space/`, needed `src/terralens` modules, architecture figure | Assembles the Docker Space folder; `--push` uploads it and sets `TERRALENS_MODEL` | `outputs/space/` |
+| 7.3 | `scripts/check_space.py` | Space id or URL, `input.csv`, optional local model | Calls every endpoint, times them, checks the returned file like the CLI, compares labels with a local run | `outputs/space_check/check_report.json` |
+
 ## Library modules (`src/terralens/`)
 
 | Module | Input | What it does | Output | Used by |
@@ -102,6 +110,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | `reporting.py` | metrics, predictions | Writes `results/<exp_id>.json` with config, seed, environment and metrics; writes prediction CSVs | JSON, CSV | 5.1, 5.5, 5.6 |
 | `robustness.py` | result JSONs with extra-eval sets | `evaluate_robustness` (see 6.1) | robustness JSON | 6.1 |
 | `predict.py` | `input.csv` (`Id,text`; CSV with comma / semicolon / tab, or `.xlsx`) and a model | `python -m terralens.predict`: predicts every row and writes and verifies `output_<group_id>.csv` (`Id,label`) | CSV | final prediction file |
+| `serving.py` | a loaded predictor, one comment or an uploaded file | Functions behind the web app: classify with probabilities and leave-one-word-out word importances; check an upload (type, size, rows) and run `predict.run_file` on it | dicts, `output_<group_id>.csv` | `deploy/space/app/main.py` |
 | `cv.py` | pool, folds, OOF predictions | Fold assignment, video bootstrap, balanced-prior Macro F1, selection score and rule, ensemble weights | folds, statistics | 5b.1, 5b.4–5b.7 |
 | `cv_summary.py` | OOF files, fold JSONs | CV summaries, paired comparisons, selection, the CV report | JSON, Markdown | 5b.6, 5b.7 |
 | `recipes.py` | B/C/D files, config | Extra-data lineage (`source_dataset`), leakage guards, recipe options (caps, label filter, exclusions, weights, two-stage) | training frames | 5b.2, 5b.4, 5b.9, 5.6 |

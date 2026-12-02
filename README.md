@@ -311,6 +311,20 @@ python -m terralens.predict --text "<comment>" --model <model>
 Upload a saved model with `python scripts/push_to_hub.py --model-dir outputs/models/<exp_id> --repo-id <user>/<repo>`
 (token from `HF_TOKEN` or `huggingface-cli login`; add `--dry-run` to only list the files).
 
+## Hosted model
+
+Web app and API (Hugging Face Space): **URL pending** (the final model is still training). The page classifies one
+comment (label, probabilities, influential words) or predicts a whole `input.csv` and returns `output_11.csv`,
+produced by the same code as the command above. API documentation is at `/docs` on the Space.
+
+```bash
+curl -X POST https://<space-url>/api/classify -H "Content-Type: application/json" -d '{"text": "<comment>"}'
+curl -X POST https://<space-url>/api/predict-file -F "file=@input.csv" -F "group_id=11" -o output_11.csv
+python scripts/check_space.py --space <user>/<space> --input input.csv     # end-to-end check, wakes the Space
+```
+
+Build, deploy and backup plans: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Repository layout
 
 ```
@@ -322,6 +336,7 @@ terralens/
 │   ├── release/           public release: comment and video IDs with splits and labels (no text)
 │   ├── splits/            fixed train/val/test id lists and cv_folds.csv (5 video-grouped CV folds of train + val)
 │   └── challenge/         challenge set, not committed
+├── deploy/space/          hosted web app: FastAPI backend, static frontend, Dockerfile (docs/DEPLOYMENT.md)
 ├── docs/CODE_FLOW.md      every script and module: input -> what it does -> output
 ├── docs/TRAINING.md       cross-validation, selection, test check and final fit (commands and GPU time)
 ├── legacy/                early TF-IDF baseline code, kept for reference only (not in results)

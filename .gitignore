@@ -76,3 +76,7 @@ reports/OVERNIGHT_LOG.md
 
 # local audit notes (not part of the project)
 notes/
+
+# Local UI review screenshots
+review/
+.playwright-cli/
