@@ -1,0 +1,98 @@
+\section{Dataset}\label{sec:dataset}
+
+\subsection{Creation}
+\textbf{Source A (real comments).} Comments were collected from the web through the official YouTube Data API~v3;
+none were generated. Hindi and Bengali search queries returned candidate videos with at least 30 comments, which
+were screened for climate relevance and comment language (at most 3 videos per channel). Up to 150 comments were
+fetched from each of the 64 kept videos. Cleaning removed empty (10), emoji-only (354), English (1,264),
+other-language (493), too-short (236), exact-duplicate (60) and near-duplicate (9) comments. No author names,
+channel identifiers or other author attributes are stored; handles become \texttt{@user}. Only Source A is used
+for validation and test.
+
+\textbf{Training-only sources.} \emph{B, cross-lingual augmentation by translation}, follows the course
+instructor's suggestion to add external data such as GWSD and to translate English data into Hindi and Bengali:
+7,991 English rows (6--60 tokens, Against oversampled) were translated with IndicTrans2 (en--indic distilled
+200M)~\cite{gala2023indictrans2}, each row into one language only; labels are carried over through a documented
+mapping. \emph{C} holds 3,053 romanised copies of native-script training rows made by a rule-based romaniser.
+\emph{D} holds 470 synthetic comments generated with Generative AI (Gemini) for hard phenomena (negation,
+implicit stance, sarcasm, code-mixing, romanisation), kept only where two LLM labellers agree (470 of 600,
+$\kappa=0.673$). A separate \emph{challenge set} of 217 Gemini-generated comments (of 300) is used for evaluation
+only. Before training, every B, C and D row was compared with all validation, test and challenge comments
+(character n-gram TF-IDF cosine $\ge 0.9$); 0 rows matched.
+
+\subsection{Annotation scheme}
+\emph{Favour}: the writer treats climate change as real, serious, harmful or worth acting on.
+\emph{Against}: the writer denies it, calls it a hoax or exaggeration, says it is natural and so not a concern,
+or mocks those who worry. \emph{None}: no position on the claim (off-topic, about the video, greetings, questions,
+neutral facts, blame without a view on seriousness). A ten-rule guideline resolves hard cases: target not topic;
+intended meaning over surface form (sarcasm); negation resolved; implicit stance counts when a reasonable reader
+would infer it; blame alone is None; genuine questions are None; mixed comments take the dominant final position;
+video praise is None; script and language do not change the rules; below about 60\% confidence, None.
+
+Two LLMs labelled every comment with the same guideline: Claude Sonnet (in a separate session) and
+gemini-3.5-flash-lite. Their agreement was 88.72\% with Cohen's $\kappa=0.717$~\cite{cohen1960kappa} over 3,856
+comments (Hindi 0.699, Bengali 0.735). The 435 disagreements went to gpt-oss-120b as adjudicator; its label was
+used when it matched one of the two (404), and the 31 three-way splits were dropped. On a 300-comment sample,
+Fleiss' $\kappa$~\cite{fleiss1971kappa} of the three models was 0.784, but the sample was drawn from items where
+the first two already agreed, so this figure is biased upward. None of the annotator models is reported as a
+baseline.
+
+\textbf{Human calibration.} Against 303 English ClimateStance Reddit comments on which both human annotators of
+\cite{vaid2022climatestance} agree, the annotators reached Macro F1 0.637 (Claude Sonnet), 0.641 (Gemini) and
+0.608 (gpt-oss-120b), and Cohen's $\kappa$ of 0.501, 0.483 and 0.455. ClimateStance labels opposition to climate
+policy as Against, which the TerraLens guideline labels None, so these scores understate agreement with the
+guideline. A native-speaker check of the Hindi and Bengali labels is not measured yet; a blind 100-item
+calibration sheet has been prepared for it.
+
+\subsection{Statistics}
+Table~\ref{tab:stats} summarises Source A. Comments are short (median 14 whitespace tokens in Hindi, 9 in
+Bengali). Splits are grouped by video (70/15/15 by comments, stratified); for CV, the 3,287 train and validation
+comments from 54 videos form five video-grouped folds, and the 538 test comments (10 videos) are held out.
+
+\begin{table}[t]
+\centering
+\caption{Source A statistics (3,825 comments, 64 videos)}
+\label{tab:stats}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Subset & Favour & Against & None & Total \\
+\midrule
+All & 814 & 100 & 2,911 & 3,825 \\
+Hindi & 637 & 66 & 1,674 & 2,377 \\
+Bengali & 177 & 34 & 1,237 & 1,448 \\
+\midrule
+Devanagari script & 348 & 26 & 526 & 900 \\
+Bengali script & 144 & 30 & 932 & 1,106 \\
+Latin (romanised) & 291 & 43 & 1,376 & 1,710 \\
+Mixed script & 31 & 1 & 77 & 109 \\
+\midrule
+Train (43 videos) & 584 & 60 & 2,121 & 2,765 \\
+Validation (11 videos) & 74 & 19 & 429 & 522 \\
+Test (10 videos) & 156 & 21 & 361 & 538 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Use of external data}
+Table~\ref{tab:external} lists every external dataset. None is used for validation or test.
+
+\begin{table}[t]
+\centering
+\caption{External data (training only)}
+\label{tab:external}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Y r r Y@{}}
+\toprule
+Source & Rows avail. & Translated & Use \\
+\midrule
+Kaggle Twitter Climate Sentiment (E.~Qian) & 38,488 & 5,673 & B (Against excluded in R5) \\
+GWSD~\cite{luo2020gwsd} & 2,050 & 1,993 & B \\
+ClimateReddit pseudo-labels~\cite{vaid2022climatestance} & 6,208 & 173 & B \\
+SemEval-2016 climate~\cite{mohammad2016semeval} & 564 & 78 & B \\
+ClimateStance gold~\cite{vaid2022climatestance} & 303 & 74 & LLM label check; B \\
+IndicTrans2~\cite{gala2023indictrans2} & -- & -- & translation model \\
+Gemini (generative) & -- & -- & D, challenge set \\
+\bottomrule
+\end{tabularx}
+\end{table}

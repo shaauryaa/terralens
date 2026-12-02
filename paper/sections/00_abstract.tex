@@ -1,0 +1,18 @@
+\begin{abstract}
+TerraLens classifies the stance of Hindi and Bengali YouTube comments toward the claim ``Climate change and
+global warming is a serious concern'' as Favour, Against or None. The comments are written in native script,
+in romanised form or code-mixed with English, and the Against class is rare. This paper contributes
+(i) TerraLens-YT, 3,825 real comments from 64 climate videos, labelled under a disclosed ten-rule guideline by two
+large language model (LLM) annotators with an adjudicator (Cohen's $\kappa=0.717$); (ii) a controlled study of
+cross-lingual augmentation by machine translation of English stance data (recipes R0--R5) under five-fold
+video-grouped cross-validation; and (iii) a prior-robust selection procedure that averages observed-mix and
+balanced-prior Macro F1, uses no threshold tuning and scores the test split once. In the first cross-validation
+stage, recipe R5 (all augmentation except one noisy source) reached a pooled out-of-fold Macro F1 of 0.637
+against 0.601 for the control, with gains mainly under a balanced class prior; the final selected system and its
+test check are \pending{}. The system is deployed as a web application and an Id-preserving command-line
+predictor.
+\end{abstract}
+
+\begin{IEEEkeywords}
+stance detection, climate change, Hindi, Bengali, code-mixing, cross-lingual augmentation, QLoRA
+\end{IEEEkeywords}

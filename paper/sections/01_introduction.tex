@@ -1,0 +1,63 @@
+\section{Introduction}
+Stance detection decides whether a text is in favour of, against, or neutral toward a target
+claim~\cite{mohammad2016semeval,kucuk2020stance}. TerraLens studies the claim ``Climate change and global warming
+is a serious concern'' in Hindi and Bengali YouTube comments, with three classes: \emph{Favour}, \emph{Against}
+and \emph{None}. The task is hard for four reasons. Comments mix scripts and languages (Devanagari, Bengali
+script, romanised text and Hindi--English or Bengali--English code-mixing). Stance is often implicit or sarcastic
+(``tamper with nature and this is what happens''). Many comments mention weather, pollution or trees without
+taking a position on the claim. Finally, Against comments are rare: 2.6\% of the labelled comments.
+
+Fig.~\ref{fig:positioning} places TerraLens among three lines of prior work and names the research gap each
+leaves open. TerraLens builds on two peer-reviewed base papers. From SemEval-2016 Task~6~\cite{mohammad2016semeval}
+it takes the target-claim formulation with Favour/Against/None and Macro-averaged F1 as the evaluation metric; the
+task's climate tweets are used only as a small translated training source. From QLoRA~\cite{dettmers2023qlora} it
+takes the parameter-efficient fine-tuning method for the LLM classifier; 4-bit quantisation and low-rank adapters
+are not reimplemented but used through the \texttt{bitsandbytes} and \texttt{peft} libraries. Compared with the
+closest prior work, climate stance datasets in English~\cite{luo2020gwsd,vaid2022climatestance,shiwakoti2024climaconvo}
+and Hindi--English code-mixed stance on tweets~\cite{swami2018stance}, TerraLens moves the task to romanised and
+code-mixed Hindi and Bengali video comments and tests whether translated English stance data helps there.
+
+\begin{figure}[t]
+\centering
+\input{figures/positioning}
+\caption{Positioning of TerraLens. Each research line achieves something (+) and leaves a gap open (--); the
+gaps G1--G3 are addressed as shown on the right.}
+\label{fig:positioning}
+\end{figure}
+
+The contributions are three deliberate design choices:
+\begin{enumerate}
+\item \textbf{TerraLens-YT}, a video-grouped dataset of 3,825 real Hindi and Bengali YouTube comments with a
+disclosed LLM annotation protocol and measured agreement (Section~\ref{sec:dataset}). Grouping by video keeps
+comments from one video out of both training and evaluation.
+\item \textbf{A controlled study of cross-lingual augmentation by translation}: English stance data translated
+with IndicTrans2~\cite{gala2023indictrans2}, entered through six data recipes (R0--R5) and compared under five-fold
+video-grouped cross-validation (CV), rather than on one small validation split.
+\item \textbf{Prior-robust model selection and an Id-safe predictor}: candidates are ranked by the mean of
+observed-mix and balanced-prior Macro F1, because the class mix of the hidden evaluation set is unknown; no
+decision thresholds are tuned, because tuned logit offsets lowered test Macro F1 in 9 of 13 earlier runs; and
+the test split is scored once for the selected system.
+\end{enumerate}
+
+Table~\ref{tab:objectives} lists objectives with numeric targets that were fixed before the CV and test-check
+results were known (\texttt{docs/OBJECTIVES.md}); each is reported as met, not met or not measured yet.
+
+\begin{table}[t]
+\centering
+\caption{Objectives fixed before the final results}
+\label{tab:objectives}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lYll@{}}
+\toprule
+\# & Target & Measured & Status \\
+\midrule
+O1 & LLM annotator $\kappa \ge 0.60$ & 0.717 & met \\
+O2 & Pooled OOF Macro F1 $\ge 0.65$ & \pending{} & \pending{} \\
+O3 & Pooled OOF Against F1 $\ge 0.45$ & \pending{} & \pending{} \\
+O4 & Balanced-prior F1 $\ge$ observed $-0.05$ & \pending{} & \pending{} \\
+O5 & Noisy-copy Macro F1 drop $\le 0.02$ & \pending{} & \pending{} \\
+O6 & 100\% Ids kept in order (1,000-row mock) & \pending{} & \pending{} \\
+O7 & Hosted app: 1,000 comments $\le$ 10 min & -- & not measured yet \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,51 @@
+\section{Methodology}
+This section describes preprocessing, the three model families, the data recipes, the cross-validation design
+and the rule that selects the final system. Fig.~\ref{fig:architecture} shows the full pipeline.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture.pdf}
+\caption{TerraLens architecture. Top: inference path from an input comment through text normalisation (PP),
+claim--comment pairing (PF), tokenisation (TK), the model branches, the classification head (CH) and softmax (SM)
+to the output file. Bottom: annotation and training sub-systems. The legend maps every code to its full name.}
+\label{fig:architecture}
+\end{figure*}
+
+\textbf{Preprocessing.} One function is used in training and prediction: Unicode NFC normalisation, removal of
+HTML, URLs and @mentions, emoji converted to text, and elongated characters shortened. The comment is paired with
+the claim as a second segment so that the model reads the target explicitly.
+
+\textbf{Models.} (a) \emph{Prompted LLMs}: Qwen3-8B~\cite{qwen3} and Gemma~3 12B~\cite{gemma3}, 4-bit, zero-shot
+and five-shot with examples drawn from training data only; the answer is parsed into a label. (b)
+\emph{Encoders}: XLM-R~\cite{conneau2020xlmr}, MuRIL~\cite{khanuja2021muril}, IndicBERT~v2~\cite{doddapaneni2023indicbert}
+and mmBERT-base~\cite{marone2025mmbert} (22 layers, mean pooling) with a three-way head, maximum length 128,
+learning rate $2\cdot10^{-5}$, up to 5 epochs with early stopping on the validation fold. (c) \emph{QLoRA}:
+Qwen3-4B in 4-bit NF4 with double quantisation and LoRA adapters ($r=16$, $\alpha=32$) on the attention and MLP
+projections, last-token pooling into a three-way head, maximum length 192, learning rate $2\cdot10^{-4}$, up to
+2 epochs. All runs use fp16, seed 42 and fit a single 16\,GB T4 GPU.
+
+\textbf{Class weighting.} Cross-entropy is weighted by inverse class frequency, because Against is 2.6\% of
+Source A. Recipes R1--R4 keep the class weights of R0, so they differ from the control only in data.
+
+\textbf{Data recipes.} R0 uses Source A only (control). R1 adds at most 1,500 extra rows with a 25/10/65
+Favour/Against/None mix. R2 adds at most 600 extra Against rows. R3 adds all extra rows with loss weight 0.3. R4
+trains one epoch on the extra data, then on Source A only. R5 adds all extra data except the Kaggle Against
+tweets, with class weights over all training rows. Romanised copies of comments outside the training folds are
+always dropped.
+
+\textbf{Video-grouped cross-validation.} Every candidate is trained five times on the 3,287 train and validation
+comments, each fold holding out whole videos, and scored on pooled out-of-fold (OOF) predictions. Confidence
+intervals resample videos (1,000 draws), because comments under one video are correlated.
+
+\textbf{Selection score.} The hidden evaluation set has an unknown class mix (500 Hindi and 500 Bengali comments).
+A model that is good only under the observed 76\% None mix could fail there. The selection score is therefore the
+mean of pooled OOF Macro F1 and the Macro F1 after resampling the OOF rows to a 33/33/33 class mix. This is a
+robustness check in the spirit of prior-shift analysis~\cite{saerens2002adjusting}, without adjusting the outputs.
+A candidate replaces the current choice only if its score is higher by at least 0.01 \emph{and} either the
+paired video-bootstrap 95\% CI excludes 0 or it wins in at least 4 of 5 folds; candidates are visited from the
+cheapest, so ties keep the simpler model.
+
+\textbf{No threshold tuning; test used once.} In the earlier fixed-split experiments, per-class logit offsets
+tuned on validation lowered test Macro F1 in 9 of 13 runs, so the final system uses none. The selected
+configuration is trained on train and validation and scored once on the test split; the deployed model is then
+retrained on all 3,825 labelled comments with the same number of epochs.

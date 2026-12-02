@@ -1,0 +1,47 @@
+% TerraLens paper (IEEE conference format, two columns).
+% Build: python scripts/build_paper.py   (pdflatex or tectonic; writes paper/TerraLens_paper.pdf)
+% Every number comes from results/*.json or reports generated from them. Numbers that do not exist yet
+% are written as \pending{} and render as "[pending]".
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\pending}[1][]{[pending]}
+\newcommand{\gloss}[1]{\textit{#1}}
+
+\begin{document}
+
+\title{TerraLens: Stance Detection toward Climate Change\\in Hindi and Bengali YouTube Comments}
+
+\author{\IEEEauthorblockN{Shaurya Nigam (S24CSEU0497) and Nakshatra Bhateja (S24CSEU1245)}
+\IEEEauthorblockA{Department of Computer Science Engineering, Bennett University, Greater Noida, India}}
+
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_dataset}
+\input{sections/04_methodology}
+\input{sections/05_results}
+\input{sections/06_error_analysis}
+\input{sections/07_deployment}
+\input{sections/08_ethics_limitations}
+\input{sections/09_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

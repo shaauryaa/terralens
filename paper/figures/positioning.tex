@@ -1,0 +1,28 @@
+% Fig. 1: positioning of TerraLens (TikZ, \input from sections/01_introduction.tex).
+\begin{tikzpicture}[
+  font=\scriptsize,
+  line/.style={draw=black, line width=0.5pt, rectangle, align=left, inner sep=2.5pt},
+  work/.style={line, text width=3.55cm, fill=gray!8},
+  gap/.style={draw=black, line width=0.5pt, circle, inner sep=1pt, minimum size=0.62cm, font=\scriptsize\bfseries},
+  tl/.style={line, text width=2.55cm, fill=gray!20, line width=0.8pt},
+  arr/.style={-{Stealth[length=4pt]}, line width=0.5pt},
+  node distance=0.18cm]
+\node[work] (w1) {\textbf{Climate stance datasets}\\
+  + labelled stance on climate~\cite{luo2020gwsd,vaid2022climatestance}\\
+  -- English tweets, news, Reddit};
+\node[work, below=of w1] (w2) {\textbf{Transfer by translation}\\
+  + high-quality en$\to$Indic MT~\cite{gala2023indictrans2}\\
+  -- benefit for code-mixed comments untested};
+\node[work, below=of w2] (w3) {\textbf{Indic/multilingual encoders, LLMs}\\
+  + strong cross-lingual models~\cite{khanuja2021muril,marone2025mmbert}\\
+  -- chosen on small splits, unknown class mix};
+\node[gap, right=0.25cm of w1] (g1) {G1};
+\node[gap, right=0.25cm of w2] (g2) {G2};
+\node[gap, right=0.25cm of w3] (g3) {G3};
+\foreach \i in {1,2,3} \draw[arr] (w\i) -- (g\i);
+\node[tl, right=0.3cm of g2, minimum height=3.2cm] (tl) {\textbf{TerraLens}\\[2pt]
+  G1: real Hindi/Bengali comments, all scripts, disclosed labels\\[2pt]
+  G2: recipes R0--R5 under video-grouped CV\\[2pt]
+  G3: selection robust to an unknown class mix, test used once};
+\foreach \i in {1,2,3} \draw[arr] (g\i) -- (tl.west |- g\i);
+\end{tikzpicture}

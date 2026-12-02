@@ -1,0 +1,15 @@
+\section{Ethics, Privacy and Fairness}
+No usernames, channel names, timestamps, like counts, locations or other author attributes are used as features
+or released; handles in the text are replaced by \texttt{@user}. A public release holds comment Ids and labels
+only. The LLM annotators may carry their own cultural and political biases into the labels. TerraLens is an
+analysis aid for studying public discourse and is advisory only; it is not intended for moderating content or
+judging individuals.
+
+\section{Limitations}
+The labels come from LLM annotators and have not yet been verified by native speakers of Hindi and Bengali;
+agreement between the annotators is not the same as correctness. The Against class is small (100 comments) and
+only 4 of the 64 videos have a sceptic leaning, so Against F1 has wide intervals. The Bengali test split holds only
+4 Against comments, which makes per-language test scores unstable. The translated English sources come from tweets,
+news sentences and Reddit, a different domain from video comments, and their labels are mapped across slightly
+different definitions. The class mix of the hidden evaluation set is unknown; the balanced-prior score reduces
+but does not remove this risk.

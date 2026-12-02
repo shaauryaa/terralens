@@ -92,6 +92,8 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 6.10 | `scripts/make_calibration_sheet.py` | `source_a.csv`, split ids, `annotation/guidelines.md` | Draws 100 Source A comments (50 Hindi, 50 Bengali, Against oversampled, all splits, seed 42) as a blind sheet for human raters | `outputs/calibration/calibration_sheet.csv`, `key.csv`, `README.txt` (not in git: comment text) |
 | 6.11 | `scripts/score_calibration.py` | filled calibration sheet(s), key, optional model predictions | Cohen's kappa, accuracy and Macro F1 of the LLM gold labels and of each model against each human rater, on all and on test-split items; inter-rater kappa | `results/human_calibration.json` |
 | 6.12 | `scripts/make_architecture_diagram.py` | `paper/figures/architecture.tex` (standalone TikZ, also used by the paper) | Compiles the block diagram with pdflatex or tectonic and renders it at 300 dpi with pymupdf; `--deployed` sets the deployed-system marker (pending, mmbert, qlora, ensemble) | `docs/figures/architecture.pdf`, `docs/figures/architecture.png` |
+| 6.13 | `scripts/gold_check_kappa.py` | `results/llm_gold_check.json` | Cohen's kappa of each LLM annotator against the human-labelled ClimateStance gold items, from the stored confusion matrices | `results/llm_gold_kappa.json` |
+| 6.14 | `scripts/build_paper.py` | `paper/main.tex`, `paper/sections/*.tex`, `paper/refs.bib`, `docs/figures/architecture.pdf` | Builds the IEEE paper with pdflatex + bibtex or tectonic, checks the 6-page limit and counts `[pending]` markers | `paper/TerraLens_paper.pdf` |
 
 ## 7. Hosting (see docs/DEPLOYMENT.md)
 

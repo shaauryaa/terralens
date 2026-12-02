@@ -1,0 +1,79 @@
+{
+  "experiment_id": "llm_gold_kappa",
+  "script": "scripts/gold_check_kappa.py",
+  "seed": 42,
+  "timestamp": "2026-12-02T11:59:15+00:00",
+  "config": {
+    "input": "results/llm_gold_check.json"
+  },
+  "gold": "data/external/climatestance_gold.csv (303 Reddit comments both human annotators agreed on)",
+  "note": "Cohen's kappa of each LLM annotator against human gold labels, computed from the stored confusion matrices (rows gold, columns annotator). 'hi'/'bn' are Hindi/Bengali translations of English gold items, not native comments; 'en_direct' has a single gold class, so its kappa is not informative.",
+  "kappa": {
+    "claude": {
+      "en_all": {
+        "n": 303,
+        "cohen_kappa": 0.5013,
+        "accuracy": 0.7096
+      },
+      "en_direct": {
+        "n": 178,
+        "cohen_kappa": 0.0,
+        "accuracy": 0.7978
+      },
+      "en_translation_subset": {
+        "n": 100,
+        "cohen_kappa": 0.6381,
+        "accuracy": 0.8
+      },
+      "hi": {
+        "n": 100,
+        "cohen_kappa": 0.5335,
+        "accuracy": 0.73
+      }
+    },
+    "gemini": {
+      "en_all": {
+        "n": 303,
+        "cohen_kappa": 0.4826,
+        "accuracy": 0.6766
+      },
+      "en_direct": {
+        "n": 178,
+        "cohen_kappa": 0.0,
+        "accuracy": 0.6798
+      },
+      "en_translation_subset": {
+        "n": 100,
+        "cohen_kappa": 0.6012,
+        "accuracy": 0.76
+      },
+      "hi": {
+        "n": 100,
+        "cohen_kappa": 0.5735,
+        "accuracy": 0.74
+      },
+      "bn": {
+        "n": 100,
+        "cohen_kappa": 0.5274,
+        "accuracy": 0.71
+      }
+    },
+    "gptoss": {
+      "en_all": {
+        "n": 303,
+        "cohen_kappa": 0.4548,
+        "accuracy": 0.6832
+      },
+      "en_direct": {
+        "n": 178,
+        "cohen_kappa": 0.0,
+        "accuracy": 0.7978
+      },
+      "en_translation_subset": {
+        "n": 100,
+        "cohen_kappa": 0.4858,
+        "accuracy": 0.71
+      }
+    }
+  }
+}

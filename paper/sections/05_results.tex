@@ -1,0 +1,79 @@
+\section{Experiments and Results}
+
+\subsection{Setup}
+All metrics come from the project's results files. Macro F1 is the primary metric; Against F1 is reported
+because it is the rare class. Training ran on Kaggle T4 GPUs; prediction runs on a laptop CPU.
+
+\subsection{Earlier fixed-split experiments}
+Before CV, every model family was trained on the train split, chosen on the 522 validation comments and scored
+on the 538 test comments (Table~\ref{tab:fixed}). These test numbers come from 18 configurations, each scored
+once; they informed the design of the CV study but are not used to select the final system. QLoRA had the highest
+validation Macro F1. Adding translated data (E3) raised validation Macro F1 but lowered test Macro F1, a
+disagreement that motivated testing augmentation under CV instead of on one small split.
+
+\begin{table}[t]
+\centering
+\caption{Earlier fixed split (val 522, test 538 comments)}
+\label{tab:fixed}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+System & Val F1 & Test F1 [95\% CI] & Test Ag.\ F1 \\
+\midrule
+E0 majority class (floor) & 0.301 & 0.268 [0.258, 0.277] & 0.000 \\
+E1 Qwen3-8B 0-shot & 0.549 & 0.614 [0.523, 0.691] & 0.385 \\
+E1 Qwen3-8B 5-shot & 0.525 & 0.676 [0.608, 0.736] & 0.510 \\
+E1 Gemma 3 12B 0-shot & 0.583 & 0.672 [0.606, 0.728] & 0.423 \\
+E2 XLM-R base & 0.471 & 0.484 [0.456, 0.508] & 0.000 \\
+E2 MuRIL base & 0.512 & 0.446 [0.417, 0.477] & 0.000 \\
+E2 IndicBERT v2 & 0.605 & 0.574 [0.510, 0.636] & 0.238 \\
+E2 mmBERT base & 0.661 & 0.631 [0.564, 0.695] & 0.318 \\
+E3 mmBERT + B & 0.661 & 0.585 [0.517, 0.647] & 0.200 \\
+E3 mmBERT + B+C+D & 0.674 & 0.561 [0.504, 0.626] & 0.143 \\
+E4 QLoRA Qwen3-4B & 0.687 & 0.678 [0.598, 0.742] & 0.419 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-validation: effect of translated data}
+Table~\ref{tab:cv} gives Stage~A of the CV study: mmBERT-base with recipes R0--R5 on pooled OOF predictions of
+3,287 comments. Every recipe with extra data has a higher selection score than the R0 control (0.589--0.642
+against 0.577). The gain comes mostly from the balanced-prior score (0.553 for R0, up to 0.648 for R5); pooled
+Macro F1 changes by $-0.013$ to $+0.043$, and Against F1 rises from 0.263 to 0.400 for R4 and 0.373 for R5. Under
+the selection rule, R1 beats R0 (+0.034, 4 of 5 folds) and R5 beats R1 (+0.032, 4 of 5 folds), while R4 does not
+beat R5 ($-0.003$), so R5 is chosen for Stage~A. No paired CI excludes zero: the evidence for augmentation rests
+on consistent fold wins, not on significance, and translation helps mainly when the class mix is balanced.
+
+\begin{table}[t]
+\centering
+\caption{Stage A CV, mmBERT-base, pooled OOF ($n=3{,}287$)}
+\label{tab:cv}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Recipe & Macro F1 [95\% CI] & Ag.\ F1 & Bal. & Sel. & hi / bn \\
+\midrule
+R0 & 0.601 [0.558, 0.637] & 0.263 & 0.553 & 0.577 & 0.604 / 0.563 \\
+R1 & 0.588 [0.536, 0.635] & 0.297 & 0.633 & 0.610 & 0.581 / 0.582 \\
+R2 & 0.600 [0.549, 0.643] & 0.241 & 0.578 & 0.589 & 0.595 / 0.576 \\
+R3 & 0.611 [0.570, 0.649] & 0.281 & 0.611 & 0.611 & 0.633 / 0.562 \\
+R4 & 0.644 [0.590, 0.687] & 0.400 & 0.634 & 0.639 & 0.647 / 0.611 \\
+\textbf{R5} & 0.637 [0.582, 0.682] & 0.373 & 0.648 & \textbf{0.642} & 0.642 / 0.608 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Final comparison and test check}
+Stage~B (QLoRA with R0 and with the chosen recipe), Stage~C (prompted Qwen3-8B under the same folds) and
+probability-averaging ensembles are compared with the same rule. Their pooled OOF Macro F1 is \pending{}, the
+selected system is \pending{}, and its single test check gives Macro F1 \pending{}, Against F1 \pending{},
+Hindi / Bengali Macro F1 \pending{} / \pending{}, and balanced-prior Macro F1 \pending{}.
+
+\subsection{Robustness}
+On the earlier fixed split, character noise and partial romanisation of the test comments (noisy copy) lowered
+Macro F1 by $0.005\pm0.005$ for mmBERT~+~B+C+D (three seeds) and by 0.009 for QLoRA. On the 217-comment challenge
+set, QLoRA reached Macro F1 0.825 (implicit 0.704, negation 0.829, sarcasm 0.818, topic-not-target 0.918) and
+mmBERT~+~B+C+D $0.757\pm0.042$. Implicit stance is the hardest phenomenon for both. The noisy-copy and challenge
+scores of the selected system are \pending{}. Bengali test results are noisy: the Bengali test split holds only
+4 Against comments.
