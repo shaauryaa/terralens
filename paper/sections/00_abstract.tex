@@ -9,8 +9,9 @@ video-grouped cross-validation; and (iii) a prior-robust selection procedure tha
 balanced-prior Macro F1, uses no threshold tuning and scores the test split once. In the first cross-validation
 stage, recipe R5 (all augmentation except one noisy source) reached a pooled out-of-fold Macro F1 of 0.637
 against 0.601 for the control, with gains mainly under a balanced class prior. The selected system, an ensemble
-of mmBERT and QLoRA-tuned Qwen3-4B, reached 0.716 on three folds but is too slow for a free CPU host; the hosted
-mmBERT model scored 0.563 Macro F1 in a single test check (0.637 with an LLM vote). The system is deployed as a
+of mmBERT and QLoRA-tuned Qwen3-4B, reached 0.716 on folds 0--2 only but is too slow for a free CPU host; the hosted
+mmBERT model scored 0.563 Macro F1 in a single test check (0.637 with an LLM vote, an optimistic figure because
+the voting LLM was also an annotator). The system is deployed as a
 web application and an Id-preserving command-line predictor.
 \end{abstract}
 
