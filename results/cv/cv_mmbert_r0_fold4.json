@@ -1,0 +1,230 @@
+{
+  "experiment_id": "cv_mmbert_r0_fold4",
+  "timestamp": "2026-12-02T07:29:49+00:00",
+  "kind": "cv_fold",
+  "model_kind": "encoder",
+  "exp_id_base": "cv_mmbert_r0",
+  "fold": 4,
+  "n_folds": 5,
+  "cv_folds_file": "data/splits/cv_folds.csv",
+  "config": {
+    "claim": "Climate change and global warming is a serious concern.",
+    "max_length": 128,
+    "lr": 2e-05,
+    "batch_size": 32,
+    "grad_accum": 1,
+    "epochs": 5,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "fp16": true,
+    "class_weighted": true,
+    "early_stopping_patience": 1,
+    "eval_every": 1.0,
+    "seed": 42,
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "near_dup_check": true,
+    "eval_batch_size": 64,
+    "n_boot": 1000,
+    "extra_eval": {},
+    "final_extra_eval": {
+      "challenge": "data/challenge/challenge.csv",
+      "test_noisy": "data/processed/test_noisy.csv"
+    },
+    "exp_suffix": "",
+    "recipe": "r0",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "cost": 0
+  },
+  "recipe": {
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "recipe": "r0"
+  },
+  "cost": 0,
+  "seed": 42,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "data": {
+    "train": 2675,
+    "train_by_source": {
+      "youtube": 2675
+    },
+    "train_label": {
+      "Favour": 531,
+      "Against": 67,
+      "None": 2077
+    },
+    "stage1": 0,
+    "recipe_report": {
+      "source_a_train": 2675,
+      "extra_loaded": 0,
+      "dropped_romanised_copies_of_held_out": 0,
+      "dropped_matching_held_out": {
+        "exact": 0,
+        "near_dup": 0
+      },
+      "recipe": {
+        "rows_in": 0,
+        "rows_out": 0
+      },
+      "two_stage_epochs": 0,
+      "train_rows": 2675,
+      "train_mix": {
+        "Favour": 0.1985,
+        "Against": 0.025,
+        "None": 0.7764
+      },
+      "train_label": {
+        "Favour": 531,
+        "Against": 67,
+        "None": 2077
+      },
+      "stage1_rows": 0,
+      "stage1_mix": null,
+      "extra_rows_used": 0
+    },
+    "val_fold": 612,
+    "class_weights": [
+      1.6792,
+      13.3085,
+      0.4293
+    ]
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "stage": "main",
+      "train_loss": 1.2372,
+      "epoch_seconds": 33.9,
+      "val_loss": 1.3928,
+      "val_macro_f1": 0.4043,
+      "val_against_f1": 0.0,
+      "eval_seconds": 2.0
+    },
+    {
+      "epoch": 2.0,
+      "stage": "main",
+      "train_loss": 0.6195,
+      "epoch_seconds": 34.8,
+      "val_loss": 1.3657,
+      "val_macro_f1": 0.565,
+      "val_against_f1": 0.1905,
+      "eval_seconds": 2.0
+    },
+    {
+      "epoch": 3.0,
+      "stage": "main",
+      "train_loss": 0.2669,
+      "epoch_seconds": 34.5,
+      "val_loss": 1.7314,
+      "val_macro_f1": 0.5374,
+      "val_against_f1": 0.1333,
+      "eval_seconds": 2.0
+    }
+  ],
+  "best_epoch": 2.0,
+  "best": {
+    "epoch": 2.0,
+    "train_loss": 0.6195,
+    "val_loss": 1.3657,
+    "loss_gap": 0.7462,
+    "val_macro_f1": 0.565
+  },
+  "selection": "best evaluation point by validation-fold Macro F1 (early stopping); test never loaded",
+  "metrics": {
+    "n": 612,
+    "macro_f1": 0.565,
+    "against_f1": 0.1905,
+    "accuracy": 0.817,
+    "per_class": {
+      "Favour": {
+        "precision": 0.5804,
+        "recall": 0.6535,
+        "f1": 0.6148,
+        "support": 127
+      },
+      "Against": {
+        "precision": 0.2222,
+        "recall": 0.1667,
+        "f1": 0.1905,
+        "support": 12
+      },
+      "None": {
+        "precision": 0.9022,
+        "recall": 0.8774,
+        "f1": 0.8896,
+        "support": 473
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          83,
+          0,
+          44
+        ],
+        [
+          9,
+          2,
+          1
+        ],
+        [
+          51,
+          7,
+          415
+        ]
+      ]
+    },
+    "ci95": null,
+    "by_lang": {
+      "bn": {
+        "n": 236,
+        "macro_f1": 0.4567,
+        "against_f1": 0.0
+      },
+      "hi": {
+        "n": 376,
+        "macro_f1": 0.5651,
+        "against_f1": 0.2105
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 182,
+        "macro_f1": 0.4719,
+        "against_f1": 0.0
+      },
+      "devanagari": {
+        "n": 153,
+        "macro_f1": 0.5031,
+        "against_f1": 0.0
+      },
+      "latin": {
+        "n": 263,
+        "macro_f1": 0.5771,
+        "against_f1": 0.3333
+      },
+      "mixed": {
+        "n": 14,
+        "macro_f1": 0.9348,
+        "against_f1": 1.0
+      }
+    }
+  },
+  "oof_file": "results/predictions/cv/cv_mmbert_r0_fold4.csv",
+  "seconds_total": 121.9
+}

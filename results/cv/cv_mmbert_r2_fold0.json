@@ -1,0 +1,307 @@
+{
+  "experiment_id": "cv_mmbert_r2_fold0",
+  "timestamp": "2026-12-02T07:51:19+00:00",
+  "kind": "cv_fold",
+  "model_kind": "encoder",
+  "exp_id_base": "cv_mmbert_r2",
+  "fold": 0,
+  "n_folds": 5,
+  "cv_folds_file": "data/splits/cv_folds.csv",
+  "config": {
+    "claim": "Climate change and global warming is a serious concern.",
+    "max_length": 128,
+    "lr": 2e-05,
+    "batch_size": 32,
+    "grad_accum": 1,
+    "epochs": 5,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "fp16": true,
+    "class_weighted": true,
+    "early_stopping_patience": 1,
+    "eval_every": 1.0,
+    "seed": 42,
+    "extra_train": [
+      "data/processed/translated.csv",
+      "data/processed/romanised.csv",
+      "data/processed/synthetic.csv"
+    ],
+    "class_weights_from": "youtube",
+    "two_stage_epochs": 0,
+    "near_dup_check": true,
+    "eval_batch_size": 64,
+    "n_boot": 1000,
+    "extra_eval": {},
+    "final_extra_eval": {
+      "challenge": "data/challenge/challenge.csv",
+      "test_noisy": "data/processed/test_noisy.csv"
+    },
+    "exp_suffix": "",
+    "recipe": "r2",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "cost": 1,
+    "extra_only_labels": [
+      "Against"
+    ],
+    "extra_caps": {
+      "Against": 600
+    },
+    "extra_priority": [
+      [
+        "gwsd",
+        "semeval_climate",
+        "climatestance_gold",
+        "climatestance_reddit",
+        "synthetic"
+      ],
+      [
+        "youtube_romanised"
+      ],
+      [
+        "kaggle_climate_sentiment"
+      ]
+    ]
+  },
+  "recipe": {
+    "extra_train": [
+      "data/processed/translated.csv",
+      "data/processed/romanised.csv",
+      "data/processed/synthetic.csv"
+    ],
+    "extra_only_labels": [
+      "Against"
+    ],
+    "extra_caps": {
+      "Against": 600
+    },
+    "extra_priority": [
+      [
+        "gwsd",
+        "semeval_climate",
+        "climatestance_gold",
+        "climatestance_reddit",
+        "synthetic"
+      ],
+      [
+        "youtube_romanised"
+      ],
+      [
+        "kaggle_climate_sentiment"
+      ]
+    ],
+    "class_weights_from": "youtube",
+    "two_stage_epochs": 0,
+    "recipe": "r2"
+  },
+  "cost": 1,
+  "seed": 42,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "data": {
+    "train": 3271,
+    "train_by_source": {
+      "youtube": 2671,
+      "translated": 381,
+      "romanised": 121,
+      "synthetic": 98
+    },
+    "train_label": {
+      "Favour": 527,
+      "Against": 655,
+      "None": 2089
+    },
+    "stage1": 0,
+    "recipe_report": {
+      "source_a_train": 2671,
+      "extra_loaded": 11514,
+      "dropped_romanised_copies_of_held_out": 153,
+      "dropped_matching_held_out": {
+        "exact": 0,
+        "near_dup": 0
+      },
+      "recipe": {
+        "rows_in": 11361,
+        "excluded": 0,
+        "dropped_by_label_filter": 5631,
+        "rows_out": 600,
+        "label": {
+          "Favour": 0,
+          "Against": 600,
+          "None": 0
+        },
+        "by_source_dataset": {
+          "gwsd": 302,
+          "climatestance_reddit": 126,
+          "synthetic": 98,
+          "climatestance_gold": 53,
+          "semeval_climate": 21
+        }
+      },
+      "two_stage_epochs": 0,
+      "train_rows": 3271,
+      "train_mix": {
+        "Favour": 0.1611,
+        "Against": 0.2002,
+        "None": 0.6386
+      },
+      "train_label": {
+        "Favour": 527,
+        "Against": 655,
+        "None": 2089
+      },
+      "stage1_rows": 0,
+      "stage1_mix": null,
+      "extra_rows_used": 600
+    },
+    "val_fold": 616,
+    "class_weights": [
+      1.6894,
+      16.1879,
+      0.4262
+    ]
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "stage": "main",
+      "train_loss": 0.5331,
+      "epoch_seconds": 40.8,
+      "val_loss": 0.917,
+      "val_macro_f1": 0.4981,
+      "val_against_f1": 0.2128,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 2.0,
+      "stage": "main",
+      "train_loss": 0.1971,
+      "epoch_seconds": 42.3,
+      "val_loss": 2.1079,
+      "val_macro_f1": 0.5486,
+      "val_against_f1": 0.129,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 3.0,
+      "stage": "main",
+      "train_loss": 0.0791,
+      "epoch_seconds": 42.2,
+      "val_loss": 2.6786,
+      "val_macro_f1": 0.6706,
+      "val_against_f1": 0.4103,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 4.0,
+      "stage": "main",
+      "train_loss": 0.0228,
+      "epoch_seconds": 41.7,
+      "val_loss": 2.8126,
+      "val_macro_f1": 0.6612,
+      "val_against_f1": 0.3667,
+      "eval_seconds": 1.9
+    }
+  ],
+  "best_epoch": 3.0,
+  "best": {
+    "epoch": 3.0,
+    "train_loss": 0.0791,
+    "val_loss": 2.6786,
+    "loss_gap": 2.5995,
+    "val_macro_f1": 0.6706
+  },
+  "selection": "best evaluation point by validation-fold Macro F1 (early stopping); test never loaded",
+  "metrics": {
+    "n": 616,
+    "macro_f1": 0.6706,
+    "against_f1": 0.4103,
+    "accuracy": 0.8458,
+    "per_class": {
+      "Favour": {
+        "precision": 0.6866,
+        "recall": 0.7023,
+        "f1": 0.6943,
+        "support": 131
+      },
+      "Against": {
+        "precision": 0.5333,
+        "recall": 0.3333,
+        "f1": 0.4103,
+        "support": 24
+      },
+      "None": {
+        "precision": 0.9015,
+        "recall": 0.9132,
+        "f1": 0.9073,
+        "support": 461
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          92,
+          2,
+          37
+        ],
+        [
+          7,
+          8,
+          9
+        ],
+        [
+          35,
+          5,
+          421
+        ]
+      ]
+    },
+    "ci95": null,
+    "by_lang": {
+      "bn": {
+        "n": 257,
+        "macro_f1": 0.6623,
+        "against_f1": 0.6364
+      },
+      "hi": {
+        "n": 359,
+        "macro_f1": 0.5789,
+        "against_f1": 0.1176
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 203,
+        "macro_f1": 0.7042,
+        "against_f1": 0.7778
+      },
+      "devanagari": {
+        "n": 171,
+        "macro_f1": 0.6424,
+        "against_f1": 0.1818
+      },
+      "latin": {
+        "n": 227,
+        "macro_f1": 0.4852,
+        "against_f1": 0.0
+      },
+      "mixed": {
+        "n": 15,
+        "macro_f1": 0.4444,
+        "against_f1": 0.0
+      }
+    }
+  },
+  "oof_file": "results/predictions/cv/cv_mmbert_r2_fold0.csv",
+  "seconds_total": 192.6
+}

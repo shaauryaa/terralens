@@ -22,16 +22,16 @@ selected system. Every number in this README comes from a file in `results/`.
 
 | System | Model and data recipe | Macro F1 [95% CI] | Against F1 | Balanced-prior Macro F1 | Selection score | Hindi Macro F1 | Bengali Macro F1 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `cv_mmbert_r0` | mmBERT base, R0: YouTube comments only | pending | pending | pending | pending | pending | pending |
-| `cv_mmbert_r1` | mmBERT base, R1: + up to 1,500 extra rows (25/10/65 class mix) | pending | pending | pending | pending | pending | pending |
-| `cv_mmbert_r2` | mmBERT base, R2: + up to 600 extra Against rows | pending | pending | pending | pending | pending | pending |
-| `cv_mmbert_r3` | mmBERT base, R3: + all extra data, loss weight 0.3 | pending | pending | pending | pending | pending | pending |
-| `cv_mmbert_r4` | mmBERT base, R4: 1 epoch on extra data, then YouTube only | pending | pending | pending | pending | pending | pending |
-| `cv_mmbert_r5` | mmBERT base, R5: + all extra data except Kaggle "Anti" tweets | pending | pending | pending | pending | pending | pending |
+| `cv_mmbert_r0` | mmBERT base, R0: YouTube comments only | 0.601 [0.558, 0.637] | 0.263 | 0.553 | 0.577 | 0.604 | 0.563 |
+| `cv_mmbert_r1` | mmBERT base, R1: + up to 1,500 extra rows (25/10/65 class mix) | 0.588 [0.536, 0.635] | 0.297 | 0.633 | 0.610 | 0.581 | 0.582 |
+| `cv_mmbert_r2` | mmBERT base, R2: + up to 600 extra Against rows | 0.600 [0.549, 0.643] | 0.241 | 0.578 | 0.589 | 0.595 | 0.576 |
+| `cv_mmbert_r3` | mmBERT base, R3: + all extra data, loss weight 0.3 | 0.611 [0.570, 0.649] | 0.281 | 0.611 | 0.611 | 0.633 | 0.562 |
+| `cv_mmbert_r4` | mmBERT base, R4: 1 epoch on extra data, then YouTube only | 0.644 [0.590, 0.687] | 0.400 | 0.634 | 0.639 | 0.647 | 0.611 |
+| `cv_mmbert_r5` (selected) | mmBERT base, R5: + all extra data except Kaggle "Anti" tweets | 0.637 [0.582, 0.682] | 0.373 | 0.648 | 0.642 | 0.642 | 0.608 |
 | `cv_qlora_r0` | QLoRA Qwen3-4B, R0 | pending | pending | pending | pending | pending | pending |
 | `cv_qwen3_8b_5shot` | Qwen3-8B 4-bit, 5-shot prompt (no training) | pending | pending | pending | pending | pending | pending |
 
-Selected system: pending.
+Selected system: `cv_mmbert_r5`.
 
 **Test check** of the selected system (the untouched test split: 538 comments, 10 videos; scored once):
 

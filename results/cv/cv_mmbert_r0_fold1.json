@@ -1,0 +1,250 @@
+{
+  "experiment_id": "cv_mmbert_r0_fold1",
+  "timestamp": "2026-12-02T07:22:23+00:00",
+  "kind": "cv_fold",
+  "model_kind": "encoder",
+  "exp_id_base": "cv_mmbert_r0",
+  "fold": 1,
+  "n_folds": 5,
+  "cv_folds_file": "data/splits/cv_folds.csv",
+  "config": {
+    "claim": "Climate change and global warming is a serious concern.",
+    "max_length": 128,
+    "lr": 2e-05,
+    "batch_size": 32,
+    "grad_accum": 1,
+    "epochs": 5,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "fp16": true,
+    "class_weighted": true,
+    "early_stopping_patience": 1,
+    "eval_every": 1.0,
+    "seed": 42,
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "near_dup_check": true,
+    "eval_batch_size": 64,
+    "n_boot": 1000,
+    "extra_eval": {},
+    "final_extra_eval": {
+      "challenge": "data/challenge/challenge.csv",
+      "test_noisy": "data/processed/test_noisy.csv"
+    },
+    "exp_suffix": "",
+    "recipe": "r0",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "cost": 0
+  },
+  "recipe": {
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "recipe": "r0"
+  },
+  "cost": 0,
+  "seed": 42,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "data": {
+    "train": 2570,
+    "train_by_source": {
+      "youtube": 2570
+    },
+    "train_label": {
+      "Favour": 510,
+      "Against": 64,
+      "None": 1996
+    },
+    "stage1": 0,
+    "recipe_report": {
+      "source_a_train": 2570,
+      "extra_loaded": 0,
+      "dropped_romanised_copies_of_held_out": 0,
+      "dropped_matching_held_out": {
+        "exact": 0,
+        "near_dup": 0
+      },
+      "recipe": {
+        "rows_in": 0,
+        "rows_out": 0
+      },
+      "two_stage_epochs": 0,
+      "train_rows": 2570,
+      "train_mix": {
+        "Favour": 0.1984,
+        "Against": 0.0249,
+        "None": 0.7767
+      },
+      "train_label": {
+        "Favour": 510,
+        "Against": 64,
+        "None": 1996
+      },
+      "stage1_rows": 0,
+      "stage1_mix": null,
+      "extra_rows_used": 0
+    },
+    "val_fold": 717,
+    "class_weights": [
+      1.6797,
+      13.3854,
+      0.4292
+    ]
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "stage": "main",
+      "train_loss": 1.2193,
+      "epoch_seconds": 32.3,
+      "val_loss": 0.9025,
+      "val_macro_f1": 0.4051,
+      "val_against_f1": 0.1408,
+      "eval_seconds": 2.3
+    },
+    {
+      "epoch": 2.0,
+      "stage": "main",
+      "train_loss": 0.6945,
+      "epoch_seconds": 33.3,
+      "val_loss": 1.0175,
+      "val_macro_f1": 0.5066,
+      "val_against_f1": 0.1739,
+      "eval_seconds": 2.3
+    },
+    {
+      "epoch": 3.0,
+      "stage": "main",
+      "train_loss": 0.2813,
+      "epoch_seconds": 33.5,
+      "val_loss": 1.4428,
+      "val_macro_f1": 0.5919,
+      "val_against_f1": 0.359,
+      "eval_seconds": 2.3
+    },
+    {
+      "epoch": 4.0,
+      "stage": "main",
+      "train_loss": 0.0463,
+      "epoch_seconds": 33.1,
+      "val_loss": 2.8485,
+      "val_macro_f1": 0.6089,
+      "val_against_f1": 0.3,
+      "eval_seconds": 2.3
+    },
+    {
+      "epoch": 5.0,
+      "stage": "main",
+      "train_loss": 0.0045,
+      "epoch_seconds": 32.9,
+      "val_loss": 2.9754,
+      "val_macro_f1": 0.6503,
+      "val_against_f1": 0.4,
+      "eval_seconds": 2.3
+    }
+  ],
+  "best_epoch": 5.0,
+  "best": {
+    "epoch": 5.0,
+    "train_loss": 0.0045,
+    "val_loss": 2.9754,
+    "loss_gap": 2.9709,
+    "val_macro_f1": 0.6503
+  },
+  "selection": "best evaluation point by validation-fold Macro F1 (early stopping); test never loaded",
+  "metrics": {
+    "n": 717,
+    "macro_f1": 0.6503,
+    "against_f1": 0.4,
+    "accuracy": 0.841,
+    "per_class": {
+      "Favour": {
+        "precision": 0.6306,
+        "recall": 0.6689,
+        "f1": 0.6492,
+        "support": 148
+      },
+      "Against": {
+        "precision": 0.8,
+        "recall": 0.2667,
+        "f1": 0.4,
+        "support": 15
+      },
+      "None": {
+        "precision": 0.9009,
+        "recall": 0.9025,
+        "f1": 0.9017,
+        "support": 554
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          99,
+          0,
+          49
+        ],
+        [
+          5,
+          4,
+          6
+        ],
+        [
+          53,
+          1,
+          500
+        ]
+      ]
+    },
+    "ci95": null,
+    "by_lang": {
+      "bn": {
+        "n": 260,
+        "macro_f1": 0.6925,
+        "against_f1": 0.6
+      },
+      "hi": {
+        "n": 457,
+        "macro_f1": 0.5946,
+        "against_f1": 0.2
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 206,
+        "macro_f1": 0.7105,
+        "against_f1": 0.6
+      },
+      "devanagari": {
+        "n": 164,
+        "macro_f1": 0.521,
+        "against_f1": 0.0
+      },
+      "latin": {
+        "n": 331,
+        "macro_f1": 0.6126,
+        "against_f1": 0.3333
+      },
+      "mixed": {
+        "n": 16,
+        "macro_f1": 0.5121,
+        "against_f1": 0.0
+      }
+    }
+  },
+  "oof_file": "results/predictions/cv/cv_mmbert_r0_fold1.csv",
+  "seconds_total": 190.7
+}

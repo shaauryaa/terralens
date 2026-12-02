@@ -1,0 +1,278 @@
+{
+  "experiment_id": "cv_mmbert_r3_fold0",
+  "timestamp": "2026-12-02T08:21:16+00:00",
+  "kind": "cv_fold",
+  "model_kind": "encoder",
+  "exp_id_base": "cv_mmbert_r3",
+  "fold": 0,
+  "n_folds": 5,
+  "cv_folds_file": "data/splits/cv_folds.csv",
+  "config": {
+    "claim": "Climate change and global warming is a serious concern.",
+    "max_length": 128,
+    "lr": 2e-05,
+    "batch_size": 32,
+    "grad_accum": 1,
+    "epochs": 5,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "fp16": true,
+    "class_weighted": true,
+    "early_stopping_patience": 1,
+    "eval_every": 1.0,
+    "seed": 42,
+    "extra_train": [
+      "data/processed/translated.csv",
+      "data/processed/romanised.csv",
+      "data/processed/synthetic.csv"
+    ],
+    "class_weights_from": "youtube",
+    "two_stage_epochs": 0,
+    "near_dup_check": true,
+    "eval_batch_size": 64,
+    "n_boot": 1000,
+    "extra_eval": {},
+    "final_extra_eval": {
+      "challenge": "data/challenge/challenge.csv",
+      "test_noisy": "data/processed/test_noisy.csv"
+    },
+    "exp_suffix": "",
+    "recipe": "r3",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "cost": 1,
+    "extra_weight": 0.3
+  },
+  "recipe": {
+    "extra_train": [
+      "data/processed/translated.csv",
+      "data/processed/romanised.csv",
+      "data/processed/synthetic.csv"
+    ],
+    "extra_weight": 0.3,
+    "class_weights_from": "youtube",
+    "two_stage_epochs": 0,
+    "recipe": "r3"
+  },
+  "cost": 1,
+  "seed": 42,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "data": {
+    "train": 14032,
+    "train_by_source": {
+      "translated": 7991,
+      "romanised": 2900,
+      "youtube": 2671,
+      "synthetic": 470
+    },
+    "train_label": {
+      "Favour": 3092,
+      "Against": 5785,
+      "None": 5155
+    },
+    "stage1": 0,
+    "recipe_report": {
+      "source_a_train": 2671,
+      "extra_loaded": 11514,
+      "dropped_romanised_copies_of_held_out": 153,
+      "dropped_matching_held_out": {
+        "exact": 0,
+        "near_dup": 0
+      },
+      "recipe": {
+        "rows_in": 11361,
+        "excluded": 0,
+        "rows_out": 11361,
+        "label": {
+          "Favour": 2565,
+          "Against": 5730,
+          "None": 3066
+        },
+        "by_source_dataset": {
+          "kaggle_climate_sentiment": 7360,
+          "gwsd": 2539,
+          "youtube_romanised": 570,
+          "synthetic": 470,
+          "climatestance_reddit": 225,
+          "semeval_climate": 100,
+          "climatestance_gold": 97
+        }
+      },
+      "two_stage_epochs": 0,
+      "train_rows": 14032,
+      "train_mix": {
+        "Favour": 0.2204,
+        "Against": 0.4123,
+        "None": 0.3674
+      },
+      "train_label": {
+        "Favour": 3092,
+        "Against": 5785,
+        "None": 5155
+      },
+      "stage1_rows": 0,
+      "stage1_mix": null,
+      "extra_rows_used": 11361
+    },
+    "val_fold": 616,
+    "class_weights": [
+      1.6894,
+      16.1879,
+      0.4262
+    ]
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "stage": "main",
+      "train_loss": 0.3732,
+      "epoch_seconds": 169.8,
+      "val_loss": 1.1761,
+      "val_macro_f1": 0.6406,
+      "val_against_f1": 0.3913,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 2.0,
+      "stage": "main",
+      "train_loss": 0.1945,
+      "epoch_seconds": 170.8,
+      "val_loss": 1.1167,
+      "val_macro_f1": 0.6429,
+      "val_against_f1": 0.381,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 3.0,
+      "stage": "main",
+      "train_loss": 0.0985,
+      "epoch_seconds": 170.7,
+      "val_loss": 2.8026,
+      "val_macro_f1": 0.6541,
+      "val_against_f1": 0.4286,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 4.0,
+      "stage": "main",
+      "train_loss": 0.0413,
+      "epoch_seconds": 170.3,
+      "val_loss": 5.9107,
+      "val_macro_f1": 0.6727,
+      "val_against_f1": 0.4242,
+      "eval_seconds": 1.9
+    },
+    {
+      "epoch": 5.0,
+      "stage": "main",
+      "train_loss": 0.012,
+      "epoch_seconds": 170.4,
+      "val_loss": 8.4406,
+      "val_macro_f1": 0.6754,
+      "val_against_f1": 0.4375,
+      "eval_seconds": 1.9
+    }
+  ],
+  "best_epoch": 5.0,
+  "best": {
+    "epoch": 5.0,
+    "train_loss": 0.012,
+    "val_loss": 8.4406,
+    "loss_gap": 8.4286,
+    "val_macro_f1": 0.6754
+  },
+  "selection": "best evaluation point by validation-fold Macro F1 (early stopping); test never loaded",
+  "metrics": {
+    "n": 616,
+    "macro_f1": 0.6754,
+    "against_f1": 0.4375,
+    "accuracy": 0.849,
+    "per_class": {
+      "Favour": {
+        "precision": 0.7304,
+        "recall": 0.6412,
+        "f1": 0.6829,
+        "support": 131
+      },
+      "Against": {
+        "precision": 0.875,
+        "recall": 0.2917,
+        "f1": 0.4375,
+        "support": 24
+      },
+      "None": {
+        "precision": 0.8763,
+        "recall": 0.9371,
+        "f1": 0.9057,
+        "support": 461
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          84,
+          0,
+          47
+        ],
+        [
+          3,
+          7,
+          14
+        ],
+        [
+          28,
+          1,
+          432
+        ]
+      ]
+    },
+    "ci95": null,
+    "by_lang": {
+      "bn": {
+        "n": 257,
+        "macro_f1": 0.707,
+        "against_f1": 0.5882
+      },
+      "hi": {
+        "n": 359,
+        "macro_f1": 0.6122,
+        "against_f1": 0.2667
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 203,
+        "macro_f1": 0.7583,
+        "against_f1": 0.7143
+      },
+      "devanagari": {
+        "n": 171,
+        "macro_f1": 0.7047,
+        "against_f1": 0.4
+      },
+      "latin": {
+        "n": 227,
+        "macro_f1": 0.4402,
+        "against_f1": 0.0
+      },
+      "mixed": {
+        "n": 15,
+        "macro_f1": 0.4815,
+        "against_f1": 0.0
+      }
+    }
+  },
+  "oof_file": "results/predictions/cv/cv_mmbert_r3_fold0.csv",
+  "seconds_total": 881.2
+}

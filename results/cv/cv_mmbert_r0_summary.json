@@ -1,0 +1,203 @@
+{
+  "experiment_id": "cv_mmbert_r0_summary",
+  "kind": "cv_summary",
+  "exp_id": "cv_mmbert_r0",
+  "timestamp": "2026-12-02T11:55:46+00:00",
+  "seed": 42,
+  "model_kind": "encoder",
+  "model_name": "jhu-clsp/mmBERT-base",
+  "recipe": {
+    "extra_train": [],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "recipe": "r0"
+  },
+  "cost": 0,
+  "members": null,
+  "folds_present": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "n_folds": 5,
+  "dry_run": false,
+  "n": 3287,
+  "n_videos": 54,
+  "pooled": {
+    "n": 3287,
+    "macro_f1": 0.6005,
+    "against_f1": 0.2628,
+    "accuracy": 0.8354,
+    "per_class": {
+      "Favour": {
+        "precision": 0.6377,
+        "recall": 0.6368,
+        "f1": 0.6373,
+        "support": 658
+      },
+      "Against": {
+        "precision": 0.3103,
+        "recall": 0.2278,
+        "f1": 0.2628,
+        "support": 79
+      },
+      "None": {
+        "precision": 0.8977,
+        "recall": 0.9055,
+        "f1": 0.9016,
+        "support": 2550
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          419,
+          14,
+          225
+        ],
+        [
+          23,
+          18,
+          38
+        ],
+        [
+          215,
+          26,
+          2309
+        ]
+      ]
+    },
+    "by_lang": {
+      "bn": {
+        "n": 1237,
+        "macro_f1": 0.5626,
+        "against_f1": 0.2857
+      },
+      "hi": {
+        "n": 2050,
+        "macro_f1": 0.6035,
+        "against_f1": 0.2469
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 962,
+        "macro_f1": 0.5838,
+        "against_f1": 0.3137
+      },
+      "devanagari": {
+        "n": 764,
+        "macro_f1": 0.6271,
+        "against_f1": 0.2439
+      },
+      "latin": {
+        "n": 1468,
+        "macro_f1": 0.5332,
+        "against_f1": 0.186
+      },
+      "mixed": {
+        "n": 93,
+        "macro_f1": 0.8777,
+        "against_f1": 1.0
+      }
+    },
+    "ci95_video": {
+      "n_videos": 54,
+      "draws": 1000,
+      "seed": 42,
+      "unit": "video",
+      "macro_f1": [
+        0.5579,
+        0.6367
+      ],
+      "against_f1": [
+        0.169,
+        0.3472
+      ],
+      "accuracy": [
+        0.8109,
+        0.8573
+      ]
+    }
+  },
+  "balanced_prior": {
+    "mean": 0.5528,
+    "p2.5": 0.5361,
+    "p97.5": 0.5699,
+    "draws": 1000,
+    "seed": 42,
+    "rows_per_class": 1095,
+    "classes_missing": []
+  },
+  "balanced_reweighted_macro_f1": 0.5528,
+  "selection_score": 0.5766,
+  "selection_rule": "selection score = mean(pooled OOF Macro F1, balanced-prior OOF Macro F1 [33/33/33 resampling, 1,000 draws]). A candidate beats another only if its selection score is higher by >= 0.01 AND (the video-bootstrap 95% CI of the paired difference excludes 0 OR the gain holds in >= 4 of 5 folds); otherwise the simpler / cheaper candidate is kept. Candidates are visited from cheapest to most expensive and the current choice is replaced only by a candidate that beats it.",
+  "per_fold": {
+    "0": {
+      "n": 616,
+      "macro_f1": 0.6214,
+      "against_f1": 0.2667,
+      "accuracy": 0.849
+    },
+    "1": {
+      "n": 717,
+      "macro_f1": 0.6503,
+      "against_f1": 0.4,
+      "accuracy": 0.841
+    },
+    "2": {
+      "n": 699,
+      "macro_f1": 0.5681,
+      "against_f1": 0.2222,
+      "accuracy": 0.8269
+    },
+    "3": {
+      "n": 643,
+      "macro_f1": 0.6132,
+      "against_f1": 0.2857,
+      "accuracy": 0.8429
+    },
+    "4": {
+      "n": 612,
+      "macro_f1": 0.565,
+      "against_f1": 0.1905,
+      "accuracy": 0.817
+    }
+  },
+  "fold_macro_f1_mean": 0.6036,
+  "fold_macro_f1_sd": 0.0365,
+  "fold_against_f1_mean": 0.273,
+  "fold_against_f1_sd": 0.0802,
+  "best_epoch_by_fold": {
+    "0": 5.0,
+    "1": 5.0,
+    "2": 2.0,
+    "3": 4.0,
+    "4": 2.0
+  },
+  "median_best_epoch": 4.0,
+  "loss_gap_at_best_by_fold": {
+    "0": 6.682,
+    "1": 2.9709,
+    "2": 0.3343,
+    "3": 3.1621,
+    "4": 0.7462
+  },
+  "loss_gap_at_best_mean": 2.7791,
+  "loss_gap_note": "validation loss minus running train loss at the best evaluation point, same class-weighted criterion; a large positive gap means the model fits its training rows much better than unseen videos (overfitting indicator)",
+  "train_rows_mean": 2629.6,
+  "fold_json_files": [
+    "cv_mmbert_r0_fold0.json",
+    "cv_mmbert_r0_fold1.json",
+    "cv_mmbert_r0_fold2.json",
+    "cv_mmbert_r0_fold3.json",
+    "cv_mmbert_r0_fold4.json"
+  ]
+}

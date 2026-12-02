@@ -1,0 +1,345 @@
+{
+  "experiment_id": "selection_stage_a",
+  "kind": "cv_selection",
+  "timestamp": "2026-12-02T11:55:49+00:00",
+  "seed": 42,
+  "group": "stage_a",
+  "rule": "selection score = mean(pooled OOF Macro F1, balanced-prior OOF Macro F1 [33/33/33 resampling, 1,000 draws]). A candidate beats another only if its selection score is higher by >= 0.01 AND (the video-bootstrap 95% CI of the paired difference excludes 0 OR the gain holds in >= 4 of 5 folds); otherwise the simpler / cheaper candidate is kept. Candidates are visited from cheapest to most expensive and the current choice is replaced only by a candidate that beats it.",
+  "min_gain": 0.01,
+  "min_fold_wins": 4,
+  "candidates": [
+    {
+      "exp_id": "cv_mmbert_r0",
+      "selection_score": 0.5766,
+      "cost": 0
+    },
+    {
+      "exp_id": "cv_mmbert_r1",
+      "selection_score": 0.6103,
+      "cost": 1
+    },
+    {
+      "exp_id": "cv_mmbert_r2",
+      "selection_score": 0.5886,
+      "cost": 1
+    },
+    {
+      "exp_id": "cv_mmbert_r3",
+      "selection_score": 0.6107,
+      "cost": 1
+    },
+    {
+      "exp_id": "cv_mmbert_r4",
+      "selection_score": 0.6393,
+      "cost": 2
+    },
+    {
+      "exp_id": "cv_mmbert_r5",
+      "selection_score": 0.6425,
+      "cost": 1
+    }
+  ],
+  "chosen": "cv_mmbert_r5",
+  "steps": [
+    {
+      "candidate": "cv_mmbert_r2",
+      "vs": "cv_mmbert_r0",
+      "beats": false,
+      "reason": "gain +0.0120 but paired CI [-0.0463, 0.0622] includes 0 and wins only 2/5 folds"
+    },
+    {
+      "candidate": "cv_mmbert_r1",
+      "vs": "cv_mmbert_r0",
+      "beats": true,
+      "reason": "gain +0.0337; wins 4/5 folds"
+    },
+    {
+      "candidate": "cv_mmbert_r3",
+      "vs": "cv_mmbert_r1",
+      "beats": false,
+      "reason": "gain +0.0004 < 0.01"
+    },
+    {
+      "candidate": "cv_mmbert_r5",
+      "vs": "cv_mmbert_r1",
+      "beats": true,
+      "reason": "gain +0.0322; wins 4/5 folds"
+    },
+    {
+      "candidate": "cv_mmbert_r4",
+      "vs": "cv_mmbert_r5",
+      "beats": false,
+      "reason": "gain -0.0032 < 0.01"
+    }
+  ],
+  "visit_order": [
+    "cv_mmbert_r0",
+    "cv_mmbert_r2",
+    "cv_mmbert_r1",
+    "cv_mmbert_r3",
+    "cv_mmbert_r5",
+    "cv_mmbert_r4"
+  ],
+  "comparisons": {
+    "cv_mmbert_r2 vs cv_mmbert_r0": {
+      "n_common": 3287,
+      "same_comments": true,
+      "score_a": 0.5886,
+      "score_b": 0.5766,
+      "score_diff": 0.012,
+      "paired": {
+        "n_videos": 54,
+        "draws": 1000,
+        "seed": 42,
+        "selection_proxy": {
+          "mean": 0.0092,
+          "ci95": [
+            -0.0463,
+            0.0622
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.616
+        },
+        "macro_f1": {
+          "mean": -0.002,
+          "ci95": [
+            -0.044,
+            0.0405
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.456
+        },
+        "against_f1": {
+          "mean": -0.0246,
+          "ci95": [
+            -0.1521,
+            0.0992
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.352
+        }
+      },
+      "fold_wins": {
+        "diff_by_fold": {
+          "0": 0.0704,
+          "1": -0.0531,
+          "2": -0.0069,
+          "3": -0.0154,
+          "4": 0.0435
+        },
+        "wins": 2,
+        "folds": 5
+      },
+      "beats": false,
+      "reason": "gain +0.0120 but paired CI [-0.0463, 0.0622] includes 0 and wins only 2/5 folds"
+    },
+    "cv_mmbert_r1 vs cv_mmbert_r0": {
+      "n_common": 3287,
+      "same_comments": true,
+      "score_a": 0.6103,
+      "score_b": 0.5766,
+      "score_diff": 0.0337,
+      "paired": {
+        "n_videos": 54,
+        "draws": 1000,
+        "seed": 42,
+        "selection_proxy": {
+          "mean": 0.0324,
+          "ci95": [
+            -0.0162,
+            0.0793
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.899
+        },
+        "macro_f1": {
+          "mean": -0.0117,
+          "ci95": [
+            -0.056,
+            0.0355
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.32
+        },
+        "against_f1": {
+          "mean": 0.0338,
+          "ci95": [
+            -0.0705,
+            0.1462
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.711
+        }
+      },
+      "fold_wins": {
+        "diff_by_fold": {
+          "0": 0.0904,
+          "1": -0.0028,
+          "2": 0.0355,
+          "3": 0.0001,
+          "4": 0.0262
+        },
+        "wins": 4,
+        "folds": 5
+      },
+      "beats": true,
+      "reason": "gain +0.0337; wins 4/5 folds"
+    },
+    "cv_mmbert_r3 vs cv_mmbert_r1": {
+      "n_common": 3287,
+      "same_comments": true,
+      "score_a": 0.6107,
+      "score_b": 0.6103,
+      "score_diff": 0.0004,
+      "paired": {
+        "n_videos": 54,
+        "draws": 1000,
+        "seed": 42,
+        "selection_proxy": {
+          "mean": 0.0016,
+          "ci95": [
+            -0.042,
+            0.0542
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.507
+        },
+        "macro_f1": {
+          "mean": 0.0222,
+          "ci95": [
+            -0.0182,
+            0.0606
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.882
+        },
+        "against_f1": {
+          "mean": -0.0143,
+          "ci95": [
+            -0.1094,
+            0.0865
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.369
+        }
+      },
+      "fold_wins": {
+        "diff_by_fold": {
+          "0": -0.0303,
+          "1": -0.0213,
+          "2": -0.0058,
+          "3": 0.0577,
+          "4": 0.0225
+        },
+        "wins": 2,
+        "folds": 5
+      },
+      "beats": false,
+      "reason": "gain +0.0004 < 0.01"
+    },
+    "cv_mmbert_r5 vs cv_mmbert_r1": {
+      "n_common": 3287,
+      "same_comments": true,
+      "score_a": 0.6425,
+      "score_b": 0.6103,
+      "score_diff": 0.0322,
+      "paired": {
+        "n_videos": 54,
+        "draws": 1000,
+        "seed": 42,
+        "selection_proxy": {
+          "mean": 0.032,
+          "ci95": [
+            -0.0119,
+            0.0772
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.925
+        },
+        "macro_f1": {
+          "mean": 0.0478,
+          "ci95": [
+            0.0013,
+            0.0907
+          ],
+          "excludes_0": true,
+          "p_a_better": 0.977
+        },
+        "against_f1": {
+          "mean": 0.0735,
+          "ci95": [
+            -0.0415,
+            0.1798
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.906
+        }
+      },
+      "fold_wins": {
+        "diff_by_fold": {
+          "0": 0.0089,
+          "1": 0.0736,
+          "2": 0.0308,
+          "3": -0.0708,
+          "4": 0.1027
+        },
+        "wins": 4,
+        "folds": 5
+      },
+      "beats": true,
+      "reason": "gain +0.0322; wins 4/5 folds"
+    },
+    "cv_mmbert_r4 vs cv_mmbert_r5": {
+      "n_common": 3287,
+      "same_comments": true,
+      "score_a": 0.6393,
+      "score_b": 0.6425,
+      "score_diff": -0.0032,
+      "paired": {
+        "n_videos": 54,
+        "draws": 1000,
+        "seed": 42,
+        "selection_proxy": {
+          "mean": -0.0031,
+          "ci95": [
+            -0.0575,
+            0.0532
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.468
+        },
+        "macro_f1": {
+          "mean": 0.0069,
+          "ci95": [
+            -0.0425,
+            0.0562
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.614
+        },
+        "against_f1": {
+          "mean": 0.0271,
+          "ci95": [
+            -0.0993,
+            0.1485
+          ],
+          "excludes_0": false,
+          "p_a_better": 0.666
+        }
+      },
+      "fold_wins": {
+        "diff_by_fold": {
+          "0": 0.0042,
+          "1": -0.0256,
+          "2": -0.0324,
+          "3": 0.0821,
+          "4": -0.0236
+        },
+        "wins": 2,
+        "folds": 5
+      },
+      "beats": false,
+      "reason": "gain -0.0032 < 0.01"
+    }
+  }
+}
