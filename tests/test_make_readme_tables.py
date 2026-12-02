@@ -58,8 +58,8 @@ def test_replace_block_keeps_surroundings():
 def test_delivery_rows(tmp_path):
     assert "Delivery checks" not in mrt.build_block(tmp_path)
     _write(tmp_path / "delivery_check_m.json",
-           {"config": {"model": "outputs/models/m"}, "o6_met": True, "o6_ids_preserved_pct": 100.0,
+           {"config": {"model": "outputs/models/m", "cpu_threads": 2}, "o6_met": True, "o6_ids_preserved_pct": 100.0,
             "cli": {"rows_in": 1000, "seconds": 120.5},
             "app_local": {"seconds": 118.2, "identical_to_cli_file": True}})
     block = mrt.build_block(tmp_path)
-    assert "| `outputs/models/m` | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | not measured yet |" in block
+    assert "| `outputs/models/m` | 2 | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | not measured yet |" in block

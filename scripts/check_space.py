@@ -1,7 +1,8 @@
 """Check the hosted TerraLens web app end to end (and wake it up before a presentation).
 
-Calls GET /api/health (waiting while a sleeping Space starts), POST /api/classify on one comment and
-POST /api/predict-file on an input file, times each call, saves the returned output_<group_id>.csv and runs the same
+Calls GET /api/health (waiting while a sleeping Space starts and the model loads), POST /api/classify on one comment
+and the file job flow (POST /api/predict-file, poll GET /api/jobs/<id>, GET /api/jobs/<id>/download) on an input
+file, times each call, saves the returned output_<group_id>.csv and runs the same
 checks as the command line on it (header Id,label; every Id in the input order; labels Favour/Against/None). With
 --local-model it also runs ``python -m terralens.predict``'s code locally on the same file and model and reports how
 many labels differ (0 expected when the Space hosts the same model).
@@ -100,12 +101,28 @@ def main(argv=None) -> int:
         print(f"Classify: {c['label']} {c['probabilities']} ({report['classify_seconds']} s)")
 
         t0 = time.time()
-        with open(src, "rb") as f:
+        with open(src, "rb") as f:  # background job: submit, poll, download (as the web page does)
             r = client.post(f"{base}/api/predict-file", files={"file": (src.name, f, "text/csv")},
-                            data={"group_id": str(args.group_id)}, timeout=3600)
+                            data={"group_id": str(args.group_id)}, timeout=300)
+        if r.status_code != 202:
+            print(f"predict-file failed: {r.status_code} {r.text[:500]}", file=sys.stderr)
+            return 1
+        job = r.json()
+        last_print = 0.0
+        while job["status"] not in ("done", "error"):
+            time.sleep(3)
+            job = client.get(f"{base}/api/jobs/{job['job_id']}", timeout=60).json()
+            if time.time() - last_print > 30:
+                print(f"  job {job['status']}: {job['rows_done']}/{job['rows_total']} rows, ETA "
+                      f"{job.get('eta_seconds')} s", flush=True)
+                last_print = time.time()
+        if job["status"] != "done":
+            print(f"predict-file job failed: {job.get('error')}", file=sys.stderr)
+            return 1
+        r = client.get(f"{base}/api/jobs/{job['job_id']}/download", timeout=300)
         report["predict_file_seconds"] = round(time.time() - t0, 2)
         if r.status_code != 200:
-            print(f"predict-file failed: {r.status_code} {r.text[:500]}", file=sys.stderr)
+            print(f"download failed: {r.status_code} {r.text[:500]}", file=sys.stderr)
             return 1
     summary = json.loads(r.headers.get("X-TerraLens-Summary", "{}"))
     out = out_dir / f"output_{args.group_id}.csv"

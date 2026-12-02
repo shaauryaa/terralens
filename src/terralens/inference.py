@@ -142,8 +142,12 @@ class TransformersPredictor:
         """Token ids for raw comments, exactly as in training (``model_inputs.encode_raw``)."""
         return encode_raw(self.tok, self.claim, texts, self.max_length, self.prompt)
 
-    def logits(self, texts) -> np.ndarray:
-        """Raw logits in the head's label order, rows in input order."""
+    def logits(self, texts, progress=None) -> np.ndarray:
+        """Raw logits in the head's label order, rows in input order.
+
+        ``progress(rows_done, rows_total)`` is called after each batch; it does not change the batching, so the
+        logits are the same with or without it.
+        """
         import torch
         from transformers import DataCollatorWithPadding
 
@@ -162,11 +166,13 @@ class TransformersPredictor:
                 with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=self.fp16):
                     logits = self.model(**batch).logits
                 out[idx] = logits.float().cpu().numpy()
+                if progress is not None:
+                    progress(min(start + self.batch_size, len(order)), len(order))
         return out
 
-    def predict_proba(self, texts) -> np.ndarray:
-        """Probabilities, columns in ``terralens.LABELS`` order."""
-        z = self.logits(texts)
+    def predict_proba(self, texts, progress=None) -> np.ndarray:
+        """Probabilities, columns in ``terralens.LABELS`` order (``progress`` as in ``logits``)."""
+        z = self.logits(texts, progress=progress)
         if self.apply_offsets:
             z = z + np.asarray(self.offsets, dtype=np.float32)
         p = softmax(z)
@@ -185,9 +191,33 @@ class EnsemblePredictor:
         self.members, self.weights = members, w / w.sum()
         self.name = "ensemble(" + ", ".join(m.name for m in members) + ")"
 
-    def predict_proba(self, texts) -> np.ndarray:
+    def predict_proba(self, texts, progress=None) -> np.ndarray:
+        """Weighted mean; ``progress(rows_done, rows_total)`` counts every member's rows (total = members x rows)."""
         texts = list(texts)
-        return sum(w * m.predict_proba(texts) for m, w in zip(self.members, self.weights))
+        n, k = len(texts), len(self.members)
+        total = None
+        for j, (m, w) in enumerate(zip(self.members, self.weights)):
+            hook = None if progress is None else (lambda d, _t, j=j: progress(j * n + d, k * n))
+            p = w * call_predict_proba(m, texts, hook)
+            total = p if total is None else total + p
+        return total
+
+
+def call_predict_proba(predictor, texts, progress=None) -> np.ndarray:
+    """``predictor.predict_proba(texts)``, passing ``progress`` only to predictors that accept it."""
+    if progress is None:
+        return predictor.predict_proba(texts)
+    import inspect
+
+    try:
+        accepts = "progress" in inspect.signature(predictor.predict_proba).parameters
+    except (TypeError, ValueError):
+        accepts = False
+    if accepts:
+        return predictor.predict_proba(texts, progress=progress)
+    out = predictor.predict_proba(texts)
+    progress(len(texts), len(texts))
+    return out
 
 
 def _load_one(ref, base_dir=None, **kw):

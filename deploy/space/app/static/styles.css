@@ -143,7 +143,8 @@ input[type="number"] { padding: 9px 12px; min-height: 44px; font-variant-numeric
 
 .progress { margin-top: 18px; }
 .progress-track { height: 4px; border-radius: 999px; background: var(--ink-08); overflow: hidden; margin-bottom: 8px; }
-.progress-bar { width: 35%; height: 100%; background: var(--saffron); border-radius: 999px; animation: slide 1.4s ease-in-out infinite; }
+.progress-bar { width: 0; height: 100%; background: var(--saffron); border-radius: 999px; transition: width .4s var(--ease); }
+.progress-bar.indeterminate { width: 35%; transition: none; animation: slide 1.4s ease-in-out infinite; }
 
 .summary { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--ink-20); animation: rise .2s var(--ease); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 0 0 16px; }
@@ -184,5 +185,6 @@ input[type="number"] { padding: 9px 12px; min-height: 44px; font-variant-numeric
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
                            transition-duration: .01ms !important; }
-  .progress-bar { width: 100%; animation: none; }
+  .progress-bar { transition: none; }
+  .progress-bar.indeterminate { width: 100%; animation: none; }
 }

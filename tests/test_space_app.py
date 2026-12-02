@@ -7,6 +7,8 @@ import importlib.util
 import json
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -122,7 +124,9 @@ def test_health_model_and_pages(client):
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/docs").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    assert {"/api/health", "/api/classify", "/api/predict-file"} <= set(paths)
+    assert {"/api/health", "/api/classify", "/api/predict-file", "/api/jobs/{job_id}",
+            "/api/jobs/{job_id}/download", "/api/predict-file-sync"} <= set(paths)
+    assert h["ready"] is True
 
 
 def test_page_has_no_external_requests():
@@ -144,9 +148,26 @@ def test_api_classify(client):
     assert client.post("/api/classify", json={}).status_code == 422
 
 
-def test_api_predict_file_keeps_id_order_and_duplicates(client, tmp_path):
+def run_job(client, data: bytes, group_id: str | None = None, timeout: float = 60.0):
+    """POST /api/predict-file, poll the job like the page does, return (final status, download response)."""
+    form = {"group_id": group_id} if group_id is not None else None
+    r = client.post("/api/predict-file", files={"file": ("input.csv", data, "text/csv")}, data=form)
+    assert r.status_code == 202, r.text
+    job = r.json()
+    assert job["status"] in ("queued", "running", "done") and job["rows_total"] > 0
+    assert r.headers["location"] == f"/api/jobs/{job['job_id']}"
+    t0 = time.time()
+    while job["status"] not in ("done", "error"):
+        assert time.time() - t0 < timeout, job
+        time.sleep(0.05)
+        job = client.get(f"/api/jobs/{job['job_id']}").json()
+    return job, client.get(f"/api/jobs/{job['job_id']}/download")
+
+
+def test_api_predict_file_job_keeps_id_order_and_duplicates(client, tmp_path):
     data = write_input(tmp_path / "input.csv")
-    r = client.post("/api/predict-file", files={"file": ("input.csv", data, "text/csv")}, data={"group_id": "7"})
+    job, r = run_job(client, data, group_id="7")
+    assert job["status"] == "done" and job["rows_done"] == job["rows_total"] == 8 and job["eta_seconds"] == 0
     assert r.status_code == 200, r.text
     assert 'filename="output_7.csv"' in r.headers["content-disposition"]
     rows = read_output(r.content)
@@ -154,20 +175,23 @@ def test_api_predict_file_keeps_id_order_and_duplicates(client, tmp_path):
     assert all(x[1] in LABELS for x in rows[1:])
     assert rows[4][1] == "None" and rows[5][1] == "None"  # empty text and links-only rows
     summary = json.loads(r.headers["X-TerraLens-Summary"])
+    assert summary == job["summary"]
     assert summary["rows"] == 8 and summary["duplicate_id_count"] == 1 and summary["file"] == "output_7.csv"
 
 
-def test_api_predict_file_default_group_and_same_as_cli(client, tiny_predictor, tmp_path):
+def test_api_predict_file_job_default_group_and_same_as_cli(client, tiny_predictor, tmp_path):
     from terralens.predict import run_file
 
     data = write_input(tmp_path / "input.csv")
-    r = client.post("/api/predict-file", files={"file": ("input.csv", data, "text/csv")})
+    job, r = run_job(client, data)
     assert r.status_code == 200 and 'filename="output_11.csv"' in r.headers["content-disposition"]
     cli = Path(run_file(tiny_predictor, tmp_path / "input.csv", tmp_path / "cli", 11)["output"])
     assert r.content == cli.read_bytes()
+    sync = client.post("/api/predict-file-sync", files={"file": ("input.csv", data, "text/csv")})
+    assert sync.status_code == 200 and sync.content == cli.read_bytes()
 
 
-def test_api_predict_file_errors(client, tmp_path):
+def test_api_predict_file_errors_are_refused_before_queueing(client, tmp_path):
     bad = write_input(tmp_path / "bad.csv", header=("Id", "comment"))
     r = client.post("/api/predict-file", files={"file": ("bad.csv", bad, "text/csv")})
     assert r.status_code == 400 and "text" in r.json()["detail"]
@@ -179,15 +203,181 @@ def test_api_predict_file_errors(client, tmp_path):
     good = write_input(tmp_path / "good.csv")
     r = client.post("/api/predict-file", files={"file": ("good.csv", good, "text/csv")}, data={"group_id": "abc"})
     assert r.status_code == 422
+    assert client.get("/api/jobs/nope").status_code == 404
+    assert client.get("/api/jobs/nope/download").status_code == 404
+
+
+def test_api_predict_file_sync_only_for_small_files(main_mod, tiny_predictor, tmp_path):
+    with TestClient(main_mod.create_app(tiny_predictor, max_rows=100, sync_max_rows=5)) as c:
+        data = write_input(tmp_path / "input.csv")  # 8 rows
+        r = c.post("/api/predict-file-sync", files={"file": ("input.csv", data, "text/csv")})
+        assert r.status_code == 400 and "at most 5" in r.json()["detail"] and "/api/predict-file" in r.json()["detail"]
+        job, d = run_job(c, data)  # the job route takes it
+        assert job["status"] == "done" and d.status_code == 200
 
 
 def test_model_load_failure_is_reported(main_mod, monkeypatch):
     monkeypatch.delenv("TERRALENS_MODEL", raising=False)
     with TestClient(main_mod.create_app()) as c:
+        assert c.app.state.loaded.wait(30)
         h = c.get("/api/health")
-        assert h.status_code == 503 and h.json()["status"] == "error" and "TERRALENS_MODEL" in h.json()["error"]
+        body = h.json()
+        assert h.status_code == 503 and body["status"] == "error" and not body["ready"]
+        assert "TERRALENS_MODEL" in body["error"]
         assert c.post("/api/classify", json={"text": "garmi"}).status_code == 503
         assert c.get("/").status_code == 200
+
+
+def test_model_loads_in_background_and_health_reports_ready(main_mod, monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(main_mod, "load_from_env", lambda device: (gate.wait(10), FakePredictor())[1])
+    with TestClient(main_mod.create_app()) as c:
+        h = c.get("/api/health")  # the server answers while the model loads
+        assert h.status_code == 503 and h.json()["status"] == "loading" and not h.json()["ready"]
+        assert c.post("/api/classify", json={"text": "garmi"}).status_code == 503
+        gate.set()
+        assert c.app.state.loaded.wait(10)
+        h = c.get("/api/health").json()
+        assert h["status"] == "ok" and h["ready"] and h["model"] == "fake" and h["device"] in ("cpu", "cuda")
+
+
+# ------------------------------------------------------------------------------------------------ job queue
+
+
+class FakePredictor:
+    """Deterministic stand-in: label from the text length; records how many calls run at the same time."""
+
+    name = "fake"
+
+    def __init__(self, delay: float = 0.0, fail_on: str | None = None):
+        self.delay, self.fail_on = delay, fail_on
+        self.active = self.max_active = 0
+        self.lock = threading.Lock()
+
+    def predict_proba(self, texts, progress=None):
+        import numpy as np
+
+        with self.lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+        try:
+            if self.fail_on and any(self.fail_on in t for t in texts):
+                raise RuntimeError("boom")
+            out = np.zeros((len(texts), len(LABELS)))
+            for i, t in enumerate(texts):
+                out[i, len(t) % len(LABELS)] = 1.0
+                if progress is not None and (i + 1) % 2 == 0:
+                    time.sleep(self.delay)
+                    progress(i + 1, len(texts))
+            if progress is not None:
+                progress(len(texts), len(texts))
+            return out
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+def test_job_queue_runs_one_job_at_a_time_and_keeps_ids(tmp_path):
+    from terralens.serving import JobQueue
+
+    fake = FakePredictor(delay=0.02)
+    q = JobQueue(lambda: fake, root=tmp_path / "jobs")
+    ids = [f"{i:03d}" for i in range(20)] + ["x,1", "007"]
+    data = write_input(tmp_path / "in.csv", ids=ids, texts=[f"garmi {'a' * i}" for i in range(len(ids))])
+    jobs = [q.submit(data, "in.csv", group_id=g) for g in (1, 2, 3)]
+    assert all(j["status"] in ("queued", "running") for j in jobs)
+    assert q.status(jobs[2]["job_id"])["jobs_ahead"] >= 1
+    done = [q.wait(j["job_id"], timeout=30) for j in jobs]
+    assert [d["status"] for d in done] == ["done"] * 3
+    assert fake.max_active == 1  # never two predictions at once
+    starts = [q.jobs[j["job_id"]]["started"] for j in jobs]
+    ends = [q.jobs[j["job_id"]]["finished"] for j in jobs]
+    assert starts == sorted(starts) and all(ends[i] <= starts[i + 1] for i in range(2))  # FIFO, one at a time
+    for d, g in zip(done, (1, 2, 3)):
+        out = q.output(d["job_id"])
+        assert out.name == f"output_{g}.csv" and d["rows_done"] == d["rows_total"] == len(ids)
+        rows = read_output(out.read_bytes())
+        assert [r[0] for r in rows[1:]] == ids
+
+
+def test_job_queue_reports_progress_and_eta(tmp_path):
+    from terralens.serving import JobQueue
+
+    fake = FakePredictor(delay=0.05)
+    q = JobQueue(lambda: fake, root=tmp_path / "jobs")
+    data = write_input(tmp_path / "in.csv", ids=[str(i) for i in range(40)], texts=["garmi hai"] * 40)
+    job = q.submit(data, "in.csv")
+    seen = []
+    t0 = time.time()
+    while time.time() - t0 < 30:
+        s = q.status(job["job_id"])
+        if s["status"] == "running" and 0 < s["rows_done"] < s["rows_total"]:
+            seen.append(s)
+        if s["status"] == "done":
+            break
+        time.sleep(0.01)
+    assert seen and seen[-1]["eta_seconds"] is not None and seen[-1]["eta_seconds"] > 0
+    assert [s["rows_done"] for s in seen] == sorted(s["rows_done"] for s in seen)
+    assert q.status(job["job_id"])["status"] == "done"
+
+
+def test_job_queue_reports_errors_and_keeps_working(tmp_path):
+    from terralens.serving import JobQueue
+
+    fake = FakePredictor(fail_on="BOOM")
+    q = JobQueue(lambda: fake, root=tmp_path / "jobs")
+    bad = q.submit(write_input(tmp_path / "a.csv", ids=["1", "2"], texts=["ok", "BOOM"]), "a.csv")
+    good = q.submit(write_input(tmp_path / "b.csv", ids=["1", "2"], texts=["ok", "fine"]), "b.csv")
+    b = q.wait(bad["job_id"], timeout=30)
+    assert b["status"] == "error" and "boom" in b["error"] and q.output(bad["job_id"]) is None
+    assert not list((tmp_path / "jobs" / bad["job_id"]).glob("output_*.csv"))  # no partial file left
+    assert q.wait(good["job_id"], timeout=30)["status"] == "done"
+    with pytest.raises(RequestError):
+        q.submit(b"", "c.csv")
+    with pytest.raises(RequestError, match="at most"):
+        JobQueue(lambda: fake, max_rows=1, root=tmp_path / "j2").submit(
+            write_input(tmp_path / "c.csv", ids=["1", "2"], texts=["a", "b"]), "c.csv")
+
+
+def test_job_queue_waits_for_the_model_and_reports_load_failure(tmp_path):
+    from terralens.serving import JobQueue
+
+    def broken():
+        raise RuntimeError("the model is not loaded: TERRALENS_MODEL is not set")
+
+    q = JobQueue(broken, root=tmp_path / "jobs")
+    j = q.submit(write_input(tmp_path / "a.csv", ids=["1"], texts=["ok"]), "a.csv")
+    s = q.wait(j["job_id"], timeout=30)
+    assert s["status"] == "error" and "TERRALENS_MODEL" in s["error"]
+
+
+def test_progress_does_not_change_predictions(tiny_predictor):
+    from terralens.predict import predict_texts
+
+    texts = TEXTS * 9  # more than one batch
+    calls = []
+    with_progress, _ = predict_texts(tiny_predictor, texts, progress=lambda d, t: calls.append((d, t)))
+    assert with_progress == predict_texts(tiny_predictor, texts)[0]
+    assert calls[-1] == (len(texts), len(texts)) and all(t == len(texts) for _, t in calls)
+    assert [d for d, _ in calls] == sorted(d for d, _ in calls)
+
+
+def test_set_cpu_threads_and_device(monkeypatch):
+    import torch
+
+    from terralens.serving import serving_device, set_cpu_threads
+
+    before = torch.get_num_threads()
+    try:
+        assert set_cpu_threads(2) == 2 and torch.get_num_threads() == 2
+        monkeypatch.setenv("TERRALENS_THREADS", "1")
+        assert set_cpu_threads() == 1
+    finally:
+        torch.set_num_threads(before)
+    monkeypatch.setenv("TERRALENS_DEVICE", "cpu")
+    assert serving_device() == "cpu"
+    monkeypatch.delenv("TERRALENS_DEVICE")
+    assert serving_device() == ("cuda" if torch.cuda.is_available() else "cpu")
 
 
 # ------------------------------------------------------------------------------------------------ Space build

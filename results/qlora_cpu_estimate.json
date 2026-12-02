@@ -1,0 +1,41 @@
+{
+  "experiment_id": "qlora_cpu_estimate",
+  "timestamp": "2026-12-02T17:16:48+00:00",
+  "script": "scripts/estimate_qlora_cpu.py",
+  "estimated": true,
+  "note": "ESTIMATE, not a measurement: Qwen3-4B was not run on CPU. Real CPU speed is probably lower (attention and dtype costs ignored).",
+  "config": {
+    "delivery_check": "delivery_check_cv_mmbert_r0_safetynet_t2",
+    "encoder_model": "C:/Users/shaur/terralens/outputs/models/cv_mmbert_r0_safetynet",
+    "input": "outputs/mock/input.csv",
+    "rows_used_for_tokens": 995,
+    "qwen_tokenizer": "Qwen/Qwen3-8B",
+    "qlora_max_length": 192,
+    "encoder_max_length": 128,
+    "limit": null,
+    "seed": 42
+  },
+  "measured_encoder": {
+    "model": "outputs/models/cv_mmbert_r0_safetynet",
+    "rows_per_second": 6.6,
+    "cpu_threads": 2,
+    "non_embedding_params": 110923779,
+    "total_params": 307532547,
+    "mean_tokens_per_row": 51.8
+  },
+  "qlora": {
+    "base_model": "Qwen/Qwen3-4B",
+    "non_embedding_params": 3600000000.0,
+    "total_params": 4020000000.0,
+    "params_source": "Qwen3-4B model card on Hugging Face: 4.0B parameters, 3.6B non-embedding, 36 layers",
+    "mean_tokens_per_row": 89.2
+  },
+  "compute_ratio_qlora_over_encoder": 56.0,
+  "estimated_qlora_cpu_rows_per_second": 0.118,
+  "estimated_qlora_cpu_minutes_per_1000_rows": 141.3,
+  "estimated_weight_memory_gb": {
+    "float32": 16.1,
+    "bfloat16": 8.0,
+    "nf4_4bit_cuda_only": 2.0
+  }
+}

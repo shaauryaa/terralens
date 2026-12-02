@@ -198,12 +198,13 @@ def output_path(out_dir: str | Path, group_id: int, limit: int | None = None) ->
 # ------------------------------------------------------------------------------------------------ prediction
 
 
-def predict_texts(predictor, texts) -> tuple[list[str], list[int]]:
+def predict_texts(predictor, texts, progress=None) -> tuple[list[str], list[int]]:
     """Labels for raw texts; texts empty after ``model_text`` get ``None`` without running the model.
 
-    Returns (labels, positions of texts that were empty after cleaning).
+    ``progress(rows_done, rows_total)``, if given, is called as batches finish (rows_total = len(texts); empty
+    texts count as done at once). Returns (labels, positions of texts that were empty after cleaning).
     """
-    from terralens.inference import predict_labels_from_proba
+    from terralens.inference import call_predict_proba, predict_labels_from_proba
     from terralens.preprocess import model_text
 
     texts = list(texts)
@@ -211,8 +212,15 @@ def predict_texts(predictor, texts) -> tuple[list[str], list[int]]:
     empty = [i for i, t in enumerate(cleaned) if not t.strip()]
     keep = [i for i, t in enumerate(cleaned) if t.strip()]
     labels = [EMPTY_LABEL] * len(texts)
+    n, n_empty = len(texts), len(empty)
+    hook = None
+    if progress is not None:
+        progress(n_empty, n)
+
+        def hook(done, total):  # model rows -> all rows
+            progress(n_empty + round(done * len(keep) / total) if total else n_empty, n)
     if keep:
-        proba = predictor.predict_proba([texts[i] for i in keep])
+        proba = call_predict_proba(predictor, [texts[i] for i in keep], hook)
         for i, lab in zip(keep, predict_labels_from_proba(proba)):
             labels[i] = lab
     return labels, empty
@@ -228,8 +236,12 @@ def language_of(text: str) -> str:
     return detect_language(clean_text(emoji.replace_emoji(text or "", " ")))
 
 
-def run_file(predictor, input_path, out_dir=".", group_id: int = 11, limit: int | None = None) -> dict:
-    """Predict a whole file, write and verify ``output_<group_id>.csv``. Raises SubmissionError on a failed check."""
+def run_file(predictor, input_path, out_dir=".", group_id: int = 11, limit: int | None = None,
+             progress=None) -> dict:
+    """Predict a whole file, write and verify ``output_<group_id>.csv``. Raises SubmissionError on a failed check.
+
+    ``progress(rows_done, rows_total)`` is passed to ``predict_texts`` (the web app's job progress).
+    """
     t0 = time.time()
     df = read_input(input_path)
     n_total = len(df)
@@ -246,7 +258,7 @@ def run_file(predictor, input_path, out_dir=".", group_id: int = 11, limit: int 
     if out.exists():  # never leave an older file behind that could be mistaken for this run's output
         print(f"Removing the previous {out} before predicting", flush=True)
         out.unlink()
-    labels, empty = predict_texts(predictor, texts)
+    labels, empty = predict_texts(predictor, texts, progress=progress)
     try:
         write_predictions(ids, labels, out)
         expected = read_input(input_path)["Id"].tolist()

@@ -2,8 +2,12 @@
 
 Two paths are run with the same loaded model on outputs/mock/input.csv (made by scripts/make_mock_input.py):
     cli   terralens.predict.run_file, the code behind ``python -m terralens.predict``
-    app   POST /api/predict-file of the web app (deploy/space/app/main.py) through FastAPI's TestClient, i.e. the
-          full request path (upload, parsing, prediction, checks, CSV response) without the network
+    app   the web app's job flow (deploy/space/app/main.py) through FastAPI's TestClient: POST /api/predict-file,
+          poll GET /api/jobs/<id> until done, GET /api/jobs/<id>/download, i.e. the full request path (upload,
+          parsing, background prediction, checks, CSV download) without the network
+
+``--threads 2`` limits torch to 2 CPU threads, like the free Hugging Face Space (2 vCPU); the result is written to
+results/delivery_check_<model>_t2.json.
 
 For each path the written file is checked independently of the predictor's own checks: the output Ids are compared,
 as exact strings and in order, with the raw input Ids (read with the csv module) and with the Ids in gold.csv; the
@@ -92,7 +96,8 @@ def environment() -> dict:
     return out
 
 
-def run(model: str, input_path: Path, gold_path: Path | None, limit: int | None, batch_size: int) -> dict:
+def run(model: str, input_path: Path, gold_path: Path | None, limit: int | None, batch_size: int,
+        threads: int | None = None) -> dict:
     import torch
     from fastapi.testclient import TestClient
 
@@ -101,7 +106,7 @@ def run(model: str, input_path: Path, gold_path: Path | None, limit: int | None,
     from terralens.serving import set_cpu_threads
 
     torch.manual_seed(SEED)
-    threads = set_cpu_threads()
+    threads = set_cpu_threads(threads)
     src = input_path
     work = Path(tempfile.mkdtemp(prefix="terralens_delivery_"))
     if limit:  # dry run: first N rows of the input as a separate file, so both paths see the same rows
@@ -127,11 +132,24 @@ def run(model: str, input_path: Path, gold_path: Path | None, limit: int | None,
 
     client = TestClient(create_app(predictor=predictor))
     t0 = time.time()
-    resp = client.post("/api/predict-file", files={"file": ("input.csv", src.read_bytes(), "text/csv")},
-                       data={"group_id": "11"})
+    sub = client.post("/api/predict-file", files={"file": ("input.csv", src.read_bytes(), "text/csv")},
+                      data={"group_id": "11"})
+    if sub.status_code != 202:
+        raise SystemExit(f"/api/predict-file returned {sub.status_code}: {sub.text[:300]}")
+    job_id = sub.json()["job_id"]
+    polls, last = 0, {}
+    while True:  # poll the job as the web page does
+        last = client.get(f"/api/jobs/{job_id}").json()
+        polls += 1
+        if last["status"] in ("done", "error"):
+            break
+        time.sleep(0.5)
+    if last["status"] != "done":
+        raise SystemExit(f"job failed: {last.get('error')}")
+    resp = client.get(f"/api/jobs/{job_id}/download")
     app_s = time.time() - t0
     if resp.status_code != 200:
-        raise SystemExit(f"/api/predict-file returned {resp.status_code}: {resp.text[:300]}")
+        raise SystemExit(f"/api/jobs/{job_id}/download returned {resp.status_code}: {resp.text[:300]}")
     app = check_output_bytes(resp.content, expected)
     summary = json.loads(resp.headers.get("X-TerraLens-Summary", "{}"))
 
@@ -158,7 +176,9 @@ def run(model: str, input_path: Path, gold_path: Path | None, limit: int | None,
                                          "negative, decimal (scripts/make_mock_input.py)"},
         "model_load_seconds": round(load_s, 1),
         "cli": block(cli, cli_s),
-        "app_local": block(app, app_s, {"status_code": resp.status_code,
+        "app_local": block(app, app_s, {"status_code": resp.status_code, "route": "POST /api/predict-file (job) "
+                                        "-> GET /api/jobs/<id> polled every 0.5 s -> GET /api/jobs/<id>/download",
+                                        "job_status_polls": polls, "job_rows_done": last.get("rows_done"),
                                         "summary_header_checks_passed": summary.get("checks_passed"),
                                         "identical_to_cli_file": resp.content == cli_bytes}),
         "o6_ids_preserved_pct": min(cli["ids_preserved_pct"] or 0, app["ids_preserved_pct"] or 0),
@@ -178,6 +198,8 @@ def parse_args(argv=None):
     p.add_argument("--gold", type=Path, default=MOCK_DIR / "gold.csv", help="only its Id column is used")
     p.add_argument("--exp-id", default=None, help="default delivery_check_<model folder name>")
     p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--threads", type=int, default=None,
+                   help="torch CPU threads (default: every core); 2 mimics the free Space (2 vCPU)")
     p.add_argument("--limit", type=int, default=None, help="dry run on the first N rows; nothing is written to "
                                                            "results/")
     return p.parse_args(argv)
@@ -187,7 +209,7 @@ def main(argv=None) -> None:
     args = parse_args(argv)
     if not args.input.exists():
         raise SystemExit(f"{args.input} not found; run python scripts/make_mock_input.py first")
-    res = run(args.model, args.input, args.gold, args.limit, args.batch_size)
+    res = run(args.model, args.input, args.gold, args.limit, args.batch_size, args.threads)
     for path in ("cli", "app_local"):
         b = res[path]
         print(f"{path:<10} rows {b['rows_out']}/{b['rows_in']}  Ids identical in order: {b['ids_identical_in_order']}"
@@ -199,7 +221,7 @@ def main(argv=None) -> None:
         return
     from terralens.reporting import write_result
 
-    exp_id = args.exp_id or f"delivery_check_{Path(args.model).name}"
+    exp_id = args.exp_id or f"delivery_check_{Path(args.model).name}" + (f"_t{args.threads}" if args.threads else "")
     print(f"wrote {write_result(exp_id, res)}")
 
 

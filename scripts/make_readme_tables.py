@@ -130,7 +130,9 @@ def delivery_rows(results: Path) -> list[list[str]]:
         if not cli or not app:
             continue
         ok = "yes" if d.get("o6_met") else "no"
-        rows.append([f"`{(d.get('config') or {}).get('model', path.stem)}`", str(cli.get("rows_in", PENDING)),
+        cfg = d.get("config") or {}
+        rows.append([f"`{cfg.get('model', path.stem)}`", str(cfg.get("cpu_threads", PENDING)),
+                     str(cli.get("rows_in", PENDING)),
                      f"{d.get('o6_ids_preserved_pct', PENDING)}% ({ok})",
                      "yes" if app.get("identical_to_cli_file") else "no",
                      f"{cli.get('seconds', PENDING)} s", f"{app.get('seconds', PENDING)} s", "not measured yet"])
@@ -163,10 +165,11 @@ def build_block(results: Path = RESULTS, limit: int | None = None) -> str:
     if delivery:
         lines += ["", "**Delivery checks** on the adversarial 1,000-row mock file (odd and duplicated Ids, empty "
                   "comments; `scripts/check_delivery.py`). Timings are LOCAL laptop CPU timings with the model already "
-                  "loaded, not the hosted app. No accuracy is shown: the mock comments can be in the model's "
-                  "training data.", ""]
-        lines += table(["Model", "Rows", "Ids kept exactly, in order (O6)", "Web app file = command-line file",
-                        "Command line, local CPU", "Web app /api/predict-file, local CPU", "Hosted app (O7)"],
+                  "loaded, not the hosted app; 2 CPU threads mimic the free Space (2 vCPU). No accuracy is shown: "
+                  "the mock comments can be in the model's training data.", ""]
+        lines += table(["Model", "CPU threads", "Rows", "Ids kept exactly, in order (O6)",
+                        "Web app file = command-line file", "Command line, local CPU", "Web app file job, local CPU",
+                        "Hosted app (O7)"],
                        delivery, 1)
     lines += ["", END]
     return "\n".join(lines)

@@ -82,7 +82,8 @@
       </form>
 
       <div class="progress" id="file-progress" hidden>
-        <div class="progress-track" aria-hidden="true"><div class="progress-bar"></div></div>
+        <div class="progress-track" id="file-progress-track" role="progressbar" aria-label="Rows predicted"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar indeterminate" id="file-progress-bar"></div></div>
         <p class="hint" id="file-progress-text" role="status" aria-live="polite">Predicting…</p>
       </div>
 

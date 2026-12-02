@@ -31,9 +31,15 @@ async function loadHealth() {
   try {
     const res = await fetch("/api/health");
     const body = await res.json();
+    if (body.status === "loading") {
+      status.className = "status";
+      text.textContent = "Loading the model… this page updates by itself";
+      setTimeout(loadHealth, 3000);
+      return;
+    }
     if (res.ok && body.status === "ok") {
       status.className = "status ok";
-      text.textContent = `Model ready: ${body.model}`;
+      text.textContent = `Model ready: ${body.model}` + (body.device ? ` (${body.device})` : "");
       if (body.max_rows) $("max-rows").textContent = fmtInt(body.max_rows);
       if (body.has_figure) {
         $("figure-img").src = "/architecture.png";
@@ -228,9 +234,91 @@ function renderSummary(summary, blob) {
   show($("file-summary"));
 }
 
+// A file is predicted as a background job: POST returns a job id at once, then the page polls the job until it
+// is done and downloads output_<group>.csv. The job id is kept in localStorage, so a reload picks the job up again.
+const JOB_KEY = "terralens-job";
+const POLL_MS = 1500;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function fmtDuration(s) {
+  if (s === null || s === undefined) return "";
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60), r = s % 60;
+  return r ? `${m} min ${r} s` : `${m} min`;
+}
+
+function setProgress(job) {
+  const bar = $("file-progress-bar"), track = $("file-progress-track");
+  let text;
+  if (job.status === "queued") {
+    bar.classList.add("indeterminate");
+    bar.style.width = "";
+    text = `Waiting for ${job.jobs_ahead} earlier ${job.jobs_ahead === 1 ? "file" : "files"}…`;
+  } else {
+    const pct = job.rows_total ? Math.round((100 * job.rows_done) / job.rows_total) : 0;
+    bar.classList.remove("indeterminate");
+    bar.style.width = pct + "%";
+    track.setAttribute("aria-valuenow", String(pct));
+    text = `Predicting… ${fmtInt(job.rows_done)} of ${fmtInt(job.rows_total)} rows (${pct}%)`;
+    if (job.eta_seconds) text += ` · about ${fmtDuration(job.eta_seconds)} left`;
+  }
+  $("file-progress-text").textContent = text;
+}
+
+function setBusy(on) {
+  const btn = $("file-btn");
+  btn.disabled = on || !chosenFile;
+  if (on) btn.setAttribute("aria-busy", "true"); else btn.removeAttribute("aria-busy");
+  btn.textContent = on ? "Predicting…" : "Predict";
+  show($("file-progress"), on);
+}
+
+function showFileError(msg) {
+  const err = $("file-error");
+  err.textContent = msg.trim().replace(/[.!?]?$/, ".") + " No output file was written.";
+  show(err);
+}
+
+async function followJob(jobId) {
+  localStorage.setItem(JOB_KEY, jobId);
+  setBusy(true);
+  let failures = 0;
+  try {
+    for (;;) {
+      let job;
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+        if (res.status === 404) throw new Error(await errorText(res));
+        if (!res.ok) throw new TypeError(await errorText(res));
+        job = await res.json();
+        failures = 0;
+      } catch (e) {
+        if (!(e instanceof TypeError) || ++failures > 40) throw e;  // a short network hiccup: keep polling
+        await sleep(POLL_MS * 2);
+        continue;
+      }
+      setProgress(job);
+      if (job.status === "error") throw new Error(job.error || "the prediction failed");
+      if (job.status === "done") {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/download`);
+        if (!res.ok) throw new Error(await errorText(res));
+        renderSummary(job.summary, await res.blob());
+        return;
+      }
+      await sleep(POLL_MS);
+    }
+  } catch (e) {
+    showFileError(e instanceof TypeError ? networkError(e) : e.message);
+  } finally {
+    localStorage.removeItem(JOB_KEY);
+    setBusy(false);
+  }
+}
+
 async function onPredictFile(ev) {
   ev.preventDefault();
-  const err = $("file-error"), btn = $("file-btn");
+  const err = $("file-error");
   show(err, false);
   if (!chosenFile) return;
   const gid = $("group-id").value.trim();
@@ -243,33 +331,21 @@ async function onPredictFile(ev) {
   const form = new FormData();
   form.append("file", chosenFile, chosenFile.name);
   form.append("group_id", gid);
-  btn.disabled = true;
-  btn.setAttribute("aria-busy", "true");
-  btn.textContent = "Predicting…";
   show($("file-summary"), false);
-  show($("file-progress"));
-  const t0 = performance.now();
-  const ticker = setInterval(() => {
-    $("file-progress-text").textContent = `Predicting… ${Math.round((performance.now() - t0) / 1000)} s`;
-  }, 1000);
-  $("file-progress-text").textContent = "Predicting…";
+  setBusy(true);
+  setProgress({ status: "queued", jobs_ahead: 0 });
+  $("file-progress-text").textContent = "Uploading…";
+  let job;
   try {
     const res = await fetch("/api/predict-file", { method: "POST", body: form });
     if (!res.ok) throw new Error(await errorText(res));
-    const summary = JSON.parse(res.headers.get("X-TerraLens-Summary") || "{}");
-    const blob = await res.blob();
-    renderSummary(summary, blob);
+    job = await res.json();
   } catch (e) {
-    const msg = (e instanceof TypeError ? networkError(e) : e.message).trim();
-    err.textContent = msg.replace(/[.!?]?$/, ".") + " No output file was written.";
-    show(err);
-  } finally {
-    clearInterval(ticker);
-    show($("file-progress"), false);
-    btn.disabled = !chosenFile;
-    btn.removeAttribute("aria-busy");
-    btn.textContent = "Predict";
+    setBusy(false);
+    showFileError(e instanceof TypeError ? networkError(e) : e.message);
+    return;
   }
+  await followJob(job.job_id);
 }
 
 // ---------------------------------------------------------------------------------------------- wiring
@@ -296,4 +372,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("figure-img").addEventListener("error", () => show($("figure"), false));
   loadHealth();
+  const pending = localStorage.getItem(JOB_KEY);
+  if (pending) followJob(pending);  // the page was reloaded while a file was being predicted
 });

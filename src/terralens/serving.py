@@ -40,13 +40,29 @@ def model_reference_list(value: str | None) -> list[str]:
     return refs
 
 
-def set_cpu_threads() -> int:
-    """Use every CPU core for torch (the free Space has 2)."""
+def set_cpu_threads(n: int | None = None) -> int:
+    """torch CPU threads: ``n``, else ``$TERRALENS_THREADS``, else every core (the free Space has 2 vCPU)."""
     import torch
 
-    n = max(1, os.cpu_count() or 1)
+    if n is None:
+        env = os.environ.get("TERRALENS_THREADS", "").strip()
+        n = int(env) if env.isdigit() and int(env) > 0 else (os.cpu_count() or 1)
+    n = max(1, int(n))
     torch.set_num_threads(n)
     return n
+
+
+def serving_device() -> str:
+    """'cuda' when a GPU is visible (QLoRA then loads in 4-bit), else 'cpu'; ``$TERRALENS_DEVICE`` overrides."""
+    forced = os.environ.get("TERRALENS_DEVICE", "").strip().lower()
+    if forced in ("cpu", "cuda"):
+        return forced
+    try:
+        import torch
+
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except ImportError:
+        return "cpu"
 
 
 def _cards(predictor) -> list[dict]:
@@ -147,14 +163,13 @@ def _upload_name(filename: str | None) -> str:
     return "input" + suffix
 
 
-def predict_upload(predictor, data: bytes, filename: str | None, group_id: int = 11,
-                   work_dir: str | Path | None = None, max_rows: int = MAX_ROWS) -> tuple[Path, dict]:
-    """Write ``data`` to ``work_dir``, check it, run ``terralens.predict.run_file`` and return (output path, summary).
+def check_upload(data: bytes, filename: str | None, group_id: int = 11, work_dir: str | Path | None = None,
+                 max_rows: int = MAX_ROWS) -> tuple[Path, int]:
+    """Write ``data`` to ``work_dir`` and check it (type, size, columns, rows). Returns (input path, row count).
 
-    Raises RequestError for a bad upload (wrong type, too large, too many rows, missing columns, a failed output
-    check). The output file passes exactly the checks of the command line; on a failed check no file is returned.
+    Raises RequestError for a bad upload, so a bad file is refused before any job is queued.
     """
-    from terralens.predict import SubmissionError, read_input, run_file
+    from terralens.predict import read_input
 
     if not isinstance(group_id, int) or isinstance(group_id, bool) or not 0 <= group_id <= 9999:
         raise RequestError("group id must be a whole number from 0 to 9999")
@@ -173,10 +188,23 @@ def predict_upload(predictor, data: bytes, filename: str | None, group_id: int =
     if n == 0:
         raise RequestError("the file has a header but no rows")
     if n > max_rows:
-        raise RequestError(f"the file has {n} rows; the web app accepts at most {max_rows}. Split the file or use "
+        raise RequestError(f"the file has {n} rows; this route accepts at most {max_rows}. Split the file or use "
                            f"the command line (python -m terralens.predict)")
+    return src, n
+
+
+def run_checked(predictor, src: Path, group_id: int = 11, progress=None) -> tuple[Path, dict]:
+    """Run ``terralens.predict.run_file`` on a file from ``check_upload``; returns (output path, summary).
+
+    The output file passes exactly the checks of the command line; on a failed check RequestError is raised and no
+    file is left behind.
+    """
+    from terralens.predict import SubmissionError, run_file
+
+    src = Path(src)
+    work = src.parent
     try:
-        rep = run_file(predictor, src, work, group_id)
+        rep = run_file(predictor, src, work, group_id, progress=progress)
     except (SubmissionError, ValueError) as e:
         raise RequestError(str(e).replace(str(src), "the uploaded file")) from e
     out = Path(rep["output"])
@@ -194,3 +222,137 @@ def predict_upload(predictor, data: bytes, filename: str | None, group_id: int =
                "duplicate_id_count": len(rep["duplicate_ids"]), "warnings": warnings,
                "checks_passed": rep["checks_passed"], "model": getattr(predictor, "name", "model")}
     return out, summary
+
+
+def predict_upload(predictor, data: bytes, filename: str | None, group_id: int = 11,
+                   work_dir: str | Path | None = None, max_rows: int = MAX_ROWS) -> tuple[Path, dict]:
+    """``check_upload`` then ``run_checked`` in one call (synchronous); returns (output path, summary)."""
+    src, _ = check_upload(data, filename, group_id=group_id, work_dir=work_dir, max_rows=max_rows)
+    return run_checked(predictor, src, group_id=group_id)
+
+
+# ------------------------------------------------------------------------------------------------ background jobs
+
+
+class JobQueue:
+    """File predictions as background jobs, run one at a time by a single worker thread (FIFO).
+
+    ``submit`` checks the upload at once (a bad file raises RequestError and is never queued) and returns the job
+    id. ``status`` gives state (queued / running / done / error), rows done and total, the queue position and an
+    ETA from the rows-per-second so far. ``output`` returns the finished file's path. Finished jobs are kept for
+    ``keep_seconds`` (default 6 h), then their folders are deleted. ``get_predictor`` is called when a job starts,
+    so jobs submitted while the model loads wait for it.
+    """
+
+    def __init__(self, get_predictor, max_rows: int = MAX_ROWS, keep_seconds: float = 6 * 3600,
+                 root: str | Path | None = None):
+        import threading
+        from collections import deque
+
+        self.get_predictor, self.max_rows, self.keep_seconds = get_predictor, max_rows, keep_seconds
+        self.root = Path(root) if root is not None else Path(tempfile.mkdtemp(prefix="terralens_jobs_"))
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.jobs: dict[str, dict] = {}
+        self.order: deque[str] = deque()
+        self.cond = threading.Condition()
+        self.worker = threading.Thread(target=self._loop, name="terralens-jobs", daemon=True)
+        self.worker.start()
+
+    def submit(self, data: bytes, filename: str | None, group_id: int = 11) -> dict:
+        import time
+        import uuid
+
+        self._cleanup()
+        job_id = uuid.uuid4().hex
+        work = self.root / job_id
+        try:
+            src, n = check_upload(data, filename, group_id=group_id, work_dir=work, max_rows=self.max_rows)
+        except Exception:
+            import shutil
+
+            shutil.rmtree(work, ignore_errors=True)
+            raise
+        job = {"job_id": job_id, "status": "queued", "group_id": group_id, "rows_total": n, "rows_done": 0,
+               "submitted": time.time(), "started": None, "finished": None, "error": None, "summary": None,
+               "src": src, "output": None}
+        with self.cond:
+            self.jobs[job_id] = job
+            self.order.append(job_id)
+            self.cond.notify_all()
+        return self.status(job_id)
+
+    def status(self, job_id: str) -> dict | None:
+        import time
+
+        with self.cond:
+            job = self.jobs.get(job_id)
+            if job is None:
+                return None
+            out = {k: job[k] for k in ("job_id", "status", "group_id", "rows_total", "rows_done", "error",
+                                       "summary")}
+            now = time.time()
+            # jobs that run before this one (the running job included); 0 once it runs or has finished
+            out["jobs_ahead"] = list(self.order).index(job_id) if job["status"] == "queued" else 0
+            out["elapsed_seconds"] = round((job["finished"] or now) - job["started"], 1) if job["started"] else 0.0
+            out["eta_seconds"] = None
+            if job["status"] == "running" and job["rows_done"] > 0 and out["elapsed_seconds"] > 0:
+                rate = job["rows_done"] / out["elapsed_seconds"]
+                out["eta_seconds"] = round((job["rows_total"] - job["rows_done"]) / rate, 1)
+            elif job["status"] == "done":
+                out["eta_seconds"] = 0.0
+            out["file"] = job["output"].name if job["output"] is not None else None
+            return out
+
+    def output(self, job_id: str) -> Path | None:
+        with self.cond:
+            job = self.jobs.get(job_id)
+            return job["output"] if job and job["status"] == "done" else None
+
+    def wait(self, job_id: str, timeout: float | None = None) -> dict | None:
+        """Block until the job is done or failed (tests and scripts)."""
+        with self.cond:
+            self.cond.wait_for(lambda: self.jobs.get(job_id, {}).get("status") in ("done", "error", None),
+                               timeout=timeout)
+        return self.status(job_id)
+
+    def _progress(self, job: dict):
+        def hook(done: int, total: int) -> None:
+            with self.cond:
+                job["rows_done"] = int(done)
+        return hook
+
+    def _loop(self) -> None:
+        import time
+
+        while True:
+            with self.cond:
+                self.cond.wait_for(lambda: bool(self.order))
+                job = self.jobs[self.order[0]]
+                job["status"], job["started"] = "running", time.time()
+            try:
+                predictor = self.get_predictor()
+                out, summary = run_checked(predictor, job["src"], group_id=job["group_id"],
+                                           progress=self._progress(job))
+                result = {"status": "done", "output": out, "summary": summary, "rows_done": job["rows_total"]}
+            except RequestError as e:
+                result = {"status": "error", "error": str(e)}
+            except Exception as e:  # keep the worker alive; report the problem on the job
+                result = {"status": "error", "error": f"prediction failed: {type(e).__name__}: {e}"}
+            with self.cond:
+                job.update(result)
+                job["finished"] = time.time()
+                self.order.popleft()
+                self.cond.notify_all()
+
+    def _cleanup(self) -> None:
+        import shutil
+        import time
+
+        now = time.time()
+        with self.cond:
+            old = [j for j, job in self.jobs.items()
+                   if job["finished"] is not None and now - job["finished"] > self.keep_seconds]
+            for j in old:
+                del self.jobs[j]
+        for j in old:
+            shutil.rmtree(self.root / j, ignore_errors=True)

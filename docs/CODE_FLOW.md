@@ -99,13 +99,14 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 
 | Step | Script | Input | What it does | Output |
 |---|---|---|---|---|
-| 7.1 | `deploy/space/app/main.py` (uvicorn) | `TERRALENS_MODEL` (folder or Hub id) | FastAPI app: web page, `/api/health`, `/api/model`, `/api/classify`, `/api/predict-file`, `/docs` | web page, JSON, `output_<group_id>.csv` |
+| 7.1 | `deploy/space/app/main.py` (uvicorn) | `TERRALENS_MODEL` (folder or Hub id) | FastAPI app: web page, `/api/health` (loading/ok/error), `/api/model`, `/api/classify`, `/api/predict-file` (background job) + `/api/jobs/<id>` + `/api/jobs/<id>/download`, `/api/predict-file-sync` (<= 50 rows), `/docs`; model loaded at start-up, CUDA if present | web page, JSON, `output_<group_id>.csv` |
 | 7.2 | `scripts/build_space.py` | `deploy/space/`, needed `src/terralens` modules, architecture figure | Assembles the Docker Space folder; `--push` uploads it and sets `TERRALENS_MODEL` | `outputs/space/` |
 | 7.3 | `scripts/check_space.py` | Space id or URL, `input.csv`, optional local model | Calls every endpoint, times them, checks the returned file like the CLI, compares labels with a local run | `outputs/space_check/check_report.json` |
 | 7.4 | `scripts/push_to_hub.py` | saved model folder with `model_card.json`, `HF_TOKEN` | Uploads the model to a Hugging Face Hub model repo; writes the Hub README from the card | Hub model repo |
 | 7.5 | `scripts/make_mock_input.py` | `source_a.csv` test rows, raw comments | Mock final-evaluation file (500 Hindi + 500 Bengali, awkward Ids, empty texts, BOM) to rehearse the submission path | `outputs/mock/input.csv`, `outputs/mock/gold.csv` |
 | 7.6 | `scripts/score_predictions.py` | `output_11.csv`, gold file | Checks the Id sequence and scores Macro F1, Against F1, accuracy, per class and per language | terminal output |
-| 7.7 | `scripts/check_delivery.py` | saved model folder, `outputs/mock/input.csv` (+ `gold.csv` Ids) | Runs the command-line path and the web app's `/api/predict-file` (TestClient) with one loaded model; checks Ids exactly and in order, header, BOM, labels, app file = CLI file; local CPU timings (objectives O6, O7 proxy) | `results/delivery_check_<model>.json` |
+| 7.7 | `scripts/check_delivery.py` | saved model folder, `outputs/mock/input.csv` (+ `gold.csv` Ids) | Runs the command-line path and the web app's job flow (`/api/predict-file`, `/api/jobs/<id>`, download; TestClient) with one loaded model; `--threads 2` mimics the free Space; checks Ids exactly and in order, header, BOM, labels, app file = CLI file; local CPU timings (objectives O6, O7 proxy) | `results/delivery_check_<model>[_t<threads>].json` |
+| 7.8 | `scripts/estimate_qlora_cpu.py` | `results/delivery_check_<model>_t2.json`, encoder folder, mock input, cached Qwen3 tokenizer | ESTIMATE of QLoRA (Qwen3-4B) CPU speed: measured encoder rows/s scaled by non-embedding parameters x tokens per row; weight memory per dtype | `results/qlora_cpu_estimate.json` |
 
 ## Library modules (`src/terralens/`)
 
@@ -124,7 +125,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | `inference.py` | saved model folder(s) or Hub ids | `load_predictor`: loads an encoder, a QLoRA adapter or an ensemble and returns probabilities in `LABELS` order | predictor object | `predict.py`, `serving.py` |
 | `model_card.py` | trained model, config, CV references | Writes and reads `model_card.json` (model type, base model, label order, max length, role) and the Hub README | model folder files | `models/encoder.py`, `inference.py`, `scripts/push_to_hub.py` |
 | `model_inputs.py` | raw comments, tokenizer | One input builder for training and prediction (cleaning, claim pairing or prompt formatting, tokenisation) so both produce identical token ids | token ids | `models/encoder.py`, `inference.py` |
-| `serving.py` | a loaded predictor, one comment or an uploaded file | Functions behind the web app: classify with probabilities and leave-one-word-out word importances; check an upload (type, size, rows) and run `predict.run_file` on it | dicts, `output_<group_id>.csv` | `deploy/space/app/main.py` |
+| `serving.py` | a loaded predictor, one comment or an uploaded file | Functions behind the web app: classify with probabilities and leave-one-word-out word importances; check an upload (type, size, rows) and run `predict.run_file` on it; `JobQueue`: background file jobs, one at a time, with progress and ETA; CPU threads and device choice | dicts, `output_<group_id>.csv` | `deploy/space/app/main.py` |
 | `cv.py` | pool, folds, OOF predictions | Fold assignment, video bootstrap, balanced-prior Macro F1, selection score and rule, ensemble weights | folds, statistics | 5b.1, 5b.4–5b.7 |
 | `cv_summary.py` | OOF files, fold JSONs | CV summaries, paired comparisons, selection, the CV report | JSON, Markdown | 5b.6, 5b.7 |
 | `recipes.py` | B/C/D files, config | Extra-data lineage (`source_dataset`), leakage guards, recipe options (caps, label filter, exclusions, weights, two-stage) | training frames | 5b.2, 5b.4, 5b.9, 5.6 |
