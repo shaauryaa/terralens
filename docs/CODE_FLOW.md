@@ -91,6 +91,7 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 6.9 | `scripts/make_readme_tables.py` | `results/cv/*_summary.json`, `results/cv/selection_*.json`, `results/final_test_check.json`, `results/e*.json` | Writes the README results block (CV table, selected system, test check, earlier fixed-split table); missing results are shown as pending | `README.md` (between the `results:start` / `results:end` markers) |
 | 6.10 | `scripts/make_calibration_sheet.py` | `source_a.csv`, split ids, `annotation/guidelines.md` | Draws 100 Source A comments (50 Hindi, 50 Bengali, Against oversampled, all splits, seed 42) as a blind sheet for human raters | `outputs/calibration/calibration_sheet.csv`, `key.csv`, `README.txt` (not in git: comment text) |
 | 6.11 | `scripts/score_calibration.py` | filled calibration sheet(s), key, optional model predictions | Cohen's kappa, accuracy and Macro F1 of the LLM gold labels and of each model against each human rater, on all and on test-split items; inter-rater kappa | `results/human_calibration.json` |
+| 6.12 | `scripts/make_architecture_diagram.py` | `paper/figures/architecture.tex` (standalone TikZ, also used by the paper) | Compiles the block diagram with pdflatex or tectonic and renders it at 300 dpi with pymupdf; `--deployed` sets the deployed-system marker (pending, mmbert, qlora, ensemble) | `docs/figures/architecture.pdf`, `docs/figures/architecture.png` |
 
 ## 7. Hosting (see docs/DEPLOYMENT.md)
 

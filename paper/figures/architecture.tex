@@ -1,0 +1,157 @@
+% TerraLens system architecture (standalone TikZ figure).
+% Build: python scripts/make_architecture_diagram.py  (PDF + 300 dpi PNG in docs/figures/)
+% The paper uses the same source (\includestandalone or the built PDF).
+%
+% Deployed system marker: set \TLdeployed to one of
+%   pending  (selection by cross-validation not finished yet)
+%   mmbert   (mmBERT encoder path)
+%   qlora    (Qwen3-4B QLoRA path)
+%   ensemble (probability average of both paths)
+\providecommand{\TLdeployed}{pending}
+
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{etoolbox}
+\usetikzlibrary{fit,arrows.meta,calc,backgrounds}
+
+% Block types: colour only separates types; every fill is light, so black text stays readable in greyscale.
+\colorlet{cData}{blue!12}
+\colorlet{cPrep}{orange!18}
+\colorlet{cModel}{green!16}
+\colorlet{cHead}{violet!12}
+\colorlet{cTrain}{gray!18}
+
+\tikzset{
+  blk/.style={draw=black, line width=0.6pt, rectangle, align=center, minimum height=1.3cm,
+              text width=2.6cm, inner sep=2.5pt, font=\footnotesize},
+  small/.style={blk, text width=1.55cm, minimum height=1.0cm},
+  data/.style={blk, fill=cData},
+  prep/.style={blk, fill=cPrep},
+  model/.style={blk, fill=cModel},
+  head/.style={small, fill=cHead},
+  train/.style={blk, fill=cTrain},
+  src/.style={train, minimum height=0.85cm},
+  group/.style={draw=black, dashed, rounded corners=6pt, line width=0.6pt, inner sep=6pt},
+  glabel/.style={font=\footnotesize\bfseries, anchor=south west, inner sep=2pt},
+  flow/.style={-{Stealth[length=2.2mm]}, line width=0.7pt},
+  weak/.style={-{Stealth[length=2mm]}, line width=0.7pt, densely dashed},
+  deployed/.style={line width=1.6pt},
+  tag/.style={font=\scriptsize\bfseries, fill=white, draw=black, rounded corners=2pt, inner sep=2pt},
+}
+\newcommand{\code}[1]{\textbf{#1}}
+\newcommand{\detail}[1]{{\scriptsize #1}}
+
+\begin{document}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\begin{tikzpicture}
+
+% ---------------- Inference pipeline ----------------
+\node[data] (IN) at (0,0) {\code{IN}\\ Input comment\\ \detail{Hindi or Bengali;\\ native script, romanised\\ or code-mixed}};
+\node[prep] (PP) at (3.2,0) {\code{PP}\\ Text normalisation\\ \detail{Unicode NFC; remove\\ HTML, URLs, @mentions;\\ emoji to :name:;\\ elongation capped at 2}};
+\node[prep] (PF) at (6.4,0) {\code{PF}\\ Claim--comment\\ pairing / prompt\\ \detail{encoder: (claim, comment)\\ pair; LLM: one prompt}};
+\node[prep] (TK) at (9.6,0) {\code{TK}\\ Tokeniser\\ \detail{each model's own;\\ claim kept, comment\\ cut at 128 / 192 tokens}};
+
+% model branches
+\node[model] (ENC) at (13.4,2.2) {\code{ENC}\\ mmBERT-base encoder\\ \detail{22 ModernBERT-style\\ layers; mean pooling}};
+\node[model] (QB) at (13.4,-1.6) {\code{QB}\\ Qwen3-4B base\\ \detail{frozen, 4-bit NF4;\\ last-token pooling}};
+\node[model, minimum height=1.0cm] (LA) at (13.4,-3.35) {\code{LA}\enspace LoRA, r = 16\\ \detail{on attention and\\ MLP projections}};
+\draw[line width=0.6pt, densely dotted] (LA) -- (QB);
+
+\node[head] (CH1) at (16.35,2.2) {\code{CH}\\ 3-way head};
+\node[head] (SM1) at (18.55,2.2) {\code{SM}\\ Softmax};
+\node[head] (CH2) at (16.35,-1.6) {\code{CH}\\ 3-way head};
+\node[head] (SM2) at (18.55,-1.6) {\code{SM}\\ Softmax};
+
+\node[prep, text width=1.9cm] (EN) at (21.4,0.3) {\code{EN}\\ Ensemble\\ \detail{(optional)\\ probability\\ averaging}};
+\node[data] (OUT) at (24.5,0.3) {\code{OUT}\\ Stance label\\ \detail{Favour, Against or None;\\ output\_11.csv with\\ Ids in input order}};
+
+\draw[flow] (IN) -- (PP);
+\draw[flow] (PP) -- (PF);
+\draw[flow] (PF) -- (TK);
+\draw[flow] (TK.east) -- ++(0.6,0) |- (ENC.west);
+\draw[flow] (TK.east) -- ++(0.6,0) |- (QB.west);
+\draw[flow] (ENC) -- (CH1);
+\draw[flow] (CH1) -- (SM1);
+\draw[flow] (QB) -- (CH2);
+\draw[flow] (CH2) -- (SM2);
+\draw[flow] (SM1.east) -- ++(0.55,0) |- (EN.west);
+\draw[flow] (SM2.east) -- ++(0.55,0) |- (EN.west);
+\draw[flow] (EN) -- (OUT);
+
+% sub-system groups
+\begin{scope}[on background layer]
+  \node[group, fit=(PP)(PF)(TK)] (gPre) {};
+  \node[group, fit=(ENC)(SM1)] (gEnc) {};
+  \node[group, fit=(QB)(LA)(SM2)] (gQl) {};
+\end{scope}
+\node[glabel] at (gPre.north west) {Preprocessing};
+\node[glabel] at (gEnc.north west) {Encoder path (mmBERT)};
+\node[glabel] at (gQl.north west) {QLoRA path (Qwen3-4B)};
+
+% deployed-system marker
+\ifdefstring{\TLdeployed}{mmbert}{%
+  \draw[deployed, rounded corners=6pt] ([shift={(-2pt,-2pt)}]gEnc.south west) rectangle ([shift={(2pt,2pt)}]gEnc.north east);
+  \node[tag, anchor=south east] at (gEnc.north east) {deployed system};}{}
+\ifdefstring{\TLdeployed}{qlora}{%
+  \draw[deployed, rounded corners=6pt] ([shift={(-2pt,-2pt)}]gQl.south west) rectangle ([shift={(2pt,2pt)}]gQl.north east);
+  \node[tag, anchor=south east] at (gQl.north east) {deployed system};}{}
+\ifdefstring{\TLdeployed}{ensemble}{%
+  \draw[deployed] ([shift={(-3pt,-3pt)}]EN.south west) rectangle ([shift={(3pt,3pt)}]EN.north east);
+  \node[tag, anchor=north] at ([yshift=-6pt]EN.south) {deployed system};}{}
+\ifdefstring{\TLdeployed}{pending}{%
+  \node[tag, font=\scriptsize, anchor=north, align=center] at ([yshift=-8pt]EN.south)
+    {deployed path:\\ chosen by\\ CV selection};}{}
+
+% ---------------- Training sub-system ----------------
+\node[src] (SA) at (0,-5.75) {\code{SA}\enspace Source A\\ \detail{real YouTube comments}};
+\node[src] (SB) at (0,-6.85) {\code{SB}\enspace Source B\\ \detail{translated English data}};
+\node[src] (SC) at (0,-7.95) {\code{SC}\enspace Source C\\ \detail{romanised copies}};
+\node[src] (SD) at (0,-9.05) {\code{SD}\enspace Source D\\ \detail{synthetic comments}};
+
+\node[train] (RS) at (3.6,-7.4) {\code{RS}\\ Recipe sampler\\ \detail{R0--R5; leakage and\\ near-duplicate guards}};
+\node[train] (CW) at (6.8,-7.4) {\code{CW}\\ Class-weighted\\ cross-entropy loss};
+\node[train] (CV) at (10.0,-7.4) {\code{CV}\\ 5-fold video-grouped\\ cross-validation\\ \detail{selects recipe and model}};
+\node[train] (FF) at (13.4,-7.4) {\code{FF}\\ Final fit\\ \detail{all labelled Source A\\ comments + recipe data;\\ fixed epochs}};
+
+\foreach \s in {SA,SB,SC,SD} \draw[flow] (\s.east) -- ++(0.35,0) |- (RS.west);
+\draw[flow] (RS) -- (CW);
+\draw[flow] (CW) -- (CV);
+\draw[flow] (CV) -- (FF);
+
+\begin{scope}[on background layer]
+  \node[group, fit=(SA)(SD)(RS)(FF)] (gTrain) {};
+\end{scope}
+\node[glabel] at (gTrain.north west) {Training sub-system (offline, Kaggle T4 GPU)};
+
+\draw[weak] (FF.north) -- (FF.north |- gQl.south)
+  node[pos=0.78, left, font=\scriptsize, align=right] {trained weights\\ (either path)};
+
+% ---------------- Legend ----------------
+\node[anchor=north west, font=\scriptsize, inner sep=4pt, draw=black, line width=0.5pt]
+  (LEG) at (16.2,-4.75) {%
+  \renewcommand{\arraystretch}{1.1}%
+  \begin{tabular}{@{}l@{\hspace{5pt}}l@{\hspace{12pt}}l@{\hspace{5pt}}l@{}}
+  \multicolumn{4}{@{}l}{\textbf{Legend}}\\ \hline
+  IN  & Input comment                     & EN  & Ensemble (probability averaging) \\
+  PP  & Text normalisation (clean\_text)  & OUT & Output label / output\_11.csv \\
+  PF  & Claim--comment pairing / prompt   & SA  & Source A: real YouTube comments \\
+  TK  & Tokeniser                         & SB  & Source B: machine-translated \\
+  ENC & mmBERT-base encoder               & SC  & Source C: romanised copies \\
+  QB  & Qwen3-4B base model (4-bit)       & SD  & Source D: synthetic comments \\
+  LA  & LoRA adapters (QLoRA)             & RS  & Recipe sampler (R0--R5) \\
+  CH  & 3-way classification head         & CW  & Class-weighted loss \\
+  SM  & Softmax                           & CV  & 5-fold video-grouped CV \\
+      &                                   & FF  & Final fit on all labelled data \\
+  \end{tabular}};
+
+% block-type key
+\node[anchor=north west, font=\scriptsize] at ([yshift=-4pt]LEG.south west) {%
+  \tikz\node[draw,fill=cData,minimum size=7pt,inner sep=0]{}; data\quad
+  \tikz\node[draw,fill=cPrep,minimum size=7pt,inner sep=0]{}; processing\quad
+  \tikz\node[draw,fill=cModel,minimum size=7pt,inner sep=0]{}; model\quad
+  \tikz\node[draw,fill=cHead,minimum size=7pt,inner sep=0]{}; head\quad
+  \tikz\node[draw,fill=cTrain,minimum size=7pt,inner sep=0]{}; training};
+
+\end{tikzpicture}
+\end{document}
