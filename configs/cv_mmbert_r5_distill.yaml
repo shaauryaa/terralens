@@ -1,0 +1,30 @@
+# CV, mmBERT-base, recipe R5 + distillation from the prompted Qwen3-8B 5-shot model (one try, alpha fixed at 0.5).
+# Teacher: out-of-fold probabilities of cv_qwen3_8b_5shot (data/teacher/cv_qwen3_8b_5shot_oof.csv, built by
+# scripts/make_teacher_probs.py). Source A rows with a teacher row: 0.5 * class-weighted CE(gold) +
+# 0.5 * soft CE(0.9 * teacher + 0.1 / 3); extra rows (B/C/D) keep the normal loss. Compared with cv_mmbert_r5 by the
+# usual selection rule. Everything else is identical to configs/cv_mmbert_r5.yaml.
+# 5-fold video-grouped CV on train + val (data/splits/cv_folds.csv); run with --fold 0..4.
+exp_id: cv_mmbert_r5_distill
+recipe: r5
+model_name: jhu-clsp/mmBERT-base
+max_length: 128
+lr: 2.0e-5
+batch_size: 32
+grad_accum: 1
+epochs: 5                      # maximum; early stopping on validation-fold Macro F1
+early_stopping_patience: 1
+eval_every: 1.0
+warmup_ratio: 0.1
+weight_decay: 0.01
+fp16: true
+class_weighted: true
+seed: 42
+cost: 1
+extra_train:
+  - data/processed/translated.csv
+  - data/processed/romanised.csv
+  - data/processed/synthetic.csv
+extra_exclude: ["kaggle_climate_sentiment:Against"]
+class_weights_from: all
+distill_from: data/teacher/cv_qwen3_8b_5shot_oof.csv
+distill_alpha: 0.5

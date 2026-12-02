@@ -11,6 +11,8 @@ Jobs
     cv-b-r0        Stage B: QLoRA Qwen3-4B, R0
     cv-b-best      Stage B: QLoRA with the best Stage-A recipe (after aggregating Stage A)
     final          test check, then the final fit of the selected system (after aggregating everything)
+    cv-distill     mmBERT R5 distilled from the prompted Qwen3-8B 5-shot OOF probabilities, 5 folds (needs
+                   data/teacher/cv_qwen3_8b_5shot_oof.csv from scripts/make_teacher_probs.py, bundled with the code)
 
 GPU budget rule for Stage B: a QLoRA recipe may use at most ``STAGE_B_LIMIT`` (240) GPU minutes. If 5 folds are
 estimated above that, the plan uses folds 0-2; if 3 folds are still above it, the recipe's extra rows are capped
@@ -59,6 +61,7 @@ KERNEL_BUDGET = 690  # scripts/kaggle_jobs.py --budget-minutes default (Kaggle s
 QPIP = ["transformers>=4.56", "peft>=0.13", "bitsandbytes>=0.45", "accelerate>=1.0", "emoji", "regex", "pyyaml", "ftfy"]
 STAGE_A_IDS = [f"cv_mmbert_{r}" for r in RECIPES]
 FINAL_SEEDS = [42, 43, 44]
+DISTILL_TEACHER = ROOT / "data" / "teacher" / "cv_qwen3_8b_5shot_oof.csv"  # scripts/make_teacher_probs.py
 
 
 def _load(path: Path) -> dict:
@@ -290,6 +293,17 @@ def plan(recipe_arg: str | None = None) -> dict:
                         f"test check (seed 42), then final fits of {exp_a} with seeds "
                         f"{', '.join(map(str, FINAL_SEEDS))} ({fa['epochs']:g} epochs)",
                         include=[f"results/cv/{exp_a}_summary.json"]))
+    # Distillation (R20): mmBERT R5 student with the prompted Qwen3-8B 5-shot OOF probabilities as teacher, 5 folds
+    if DISTILL_TEACHER.exists():
+        jobs.append(job("cv-distill", "D", ["python -m terralens.models.encoder --config configs/cv_mmbert_r5_distill.yaml "
+                                            "--fold {fold}"],
+                        OVERHEAD_KERNEL + per_recipe["r5"][0], "mmBERT R5 distilled from prompted Qwen3-8B 5-shot "
+                        "(alpha 0.5), 5 folds; compared with cv_mmbert_r5", folds=FOLDS,
+                        worst=OVERHEAD_KERNEL + per_recipe["r5"][1], include=[DISTILL_TEACHER.relative_to(ROOT).as_posix()]))
+    else:
+        jobs.append(job("cv-distill", "D", [], OVERHEAD_KERNEL + per_recipe["r5"][0], "mmBERT R5 distilled from "
+                        "prompted Qwen3-8B 5-shot", available=False,
+                        needs=f"{DISTILL_TEACHER.relative_to(ROOT).as_posix()} (python scripts/make_teacher_probs.py)"))
     total = sum(j["estimated_gpu_minutes"] for j in jobs)
     opt = [
         job("cv-c-gemma", "C", ["python -m terralens.models.llm_prompt --config configs/cv_gemma3_12b_0shot.yaml "

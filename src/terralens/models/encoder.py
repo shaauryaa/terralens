@@ -7,6 +7,10 @@ validation Macro F1 (the best evaluation point's weights are kept). Evaluation e
 0.5 for QLoRA). Each evaluation logs train loss, validation loss (same class-weighted criterion), validation Macro F1
 and Against F1. With ``two_stage_epochs: N`` the model is first trained N epochs on the extra data only, then on
 Source A only. Data recipes (which extra rows are used) are config keys, see ``terralens.recipes``.
+Distillation (optional): ``distill_from: <csv>`` (id, prob_Favour, prob_Against, prob_None, e.g. the prompted LLM's
+out-of-fold probabilities) and ``distill_alpha`` (default 0.5): rows with a teacher row are trained with
+alpha * class-weighted CE(gold) + (1 - alpha) * soft CE(0.9 * teacher + 0.1 / 3); rows without one (extra data B/C/D)
+keep the normal loss (``distill_ce``).
 
 Modes
     default         fixed split: train on the train split (+ extra data), early stopping on val, score val and test.
@@ -116,10 +120,12 @@ class PairDataset:
     ``model_inputs.encode_inputs``, the same function prediction uses. ``weights``: optional per-row loss weights.
     """
 
-    def __init__(self, tokenizer, claim: str, texts, labels, max_length: int, prompt: bool = False, weights=None):
+    def __init__(self, tokenizer, claim: str, texts, labels, max_length: int, prompt: bool = False, weights=None,
+                 teacher=None):
         self.enc = encode_inputs(tokenizer, claim, texts, max_length, prompt)
         self.labels = [LABEL2ID[y] for y in labels]
         self.weights = None if weights is None else [float(w) for w in weights]
+        self.teacher = None if teacher is None else [list(map(float, t)) for t in np.asarray(teacher, dtype=float)]
 
     def __len__(self):
         return len(self.labels)
@@ -129,11 +135,14 @@ class PairDataset:
         item["labels"] = self.labels[i]
         if self.weights is not None:
             item["sample_weight"] = self.weights[i]
+        if self.teacher is not None:
+            item["teacher"] = self.teacher[i]
         return item
 
 
 def make_collate(tok):
-    """DataCollatorWithPadding that carries an optional float ``sample_weight`` per row."""
+    """DataCollatorWithPadding that carries an optional float ``sample_weight`` and ``teacher`` row (3 probabilities,
+    NaN when the row has no teacher) per row."""
     import torch
     from transformers import DataCollatorWithPadding
 
@@ -141,9 +150,12 @@ def make_collate(tok):
 
     def collate(items):
         w = [it.pop("sample_weight") for it in items] if items and "sample_weight" in items[0] else None
+        t = [it.pop("teacher") for it in items] if items and "teacher" in items[0] else None
         batch = base(items)
         if w is not None:
             batch["sample_weight"] = torch.tensor(w, dtype=torch.float32)
+        if t is not None:
+            batch["teacher"] = torch.tensor(t, dtype=torch.float32)
         return batch
 
     return collate
@@ -156,7 +168,7 @@ def predict_logits(model, loader, device, fp16: bool) -> np.ndarray:
     out = []
     with torch.no_grad():
         for batch in loader:
-            batch = {k: v.to(device) for k, v in batch.items() if k not in ("labels", "sample_weight")}
+            batch = {k: v.to(device) for k, v in batch.items() if k not in ("labels", "sample_weight", "teacher")}
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=fp16):
                 logits = model(**batch).logits
             out.append(logits.float().cpu().numpy())
@@ -174,6 +186,60 @@ def weighted_ce(logits, labels, class_w, sample_w=None):
     if sample_w is None:
         return ce.sum() / cw.sum()
     return (sample_w * ce).sum() / (sample_w * cw).sum()
+
+
+TEACHER_SMOOTHING = 0.1  # teacher probabilities used as 0.9 * teacher + 0.1 / 3
+
+
+def load_teacher(path) -> dict:
+    """{comment id: teacher probabilities in LABELS order} from a CSV with columns id, prob_Favour, prob_Against,
+    prob_None (e.g. the prompted LLM's out-of-fold predictions, scripts/make_teacher_probs.py). Rows are
+    renormalised to sum 1; duplicated ids or rows without probability mass are errors."""
+    p = Path(path)
+    p = p if p.is_absolute() else ROOT / p
+    df = pd.read_csv(p, dtype={"id": str}, keep_default_na=False)
+    cols = [f"prob_{lab}" for lab in LABELS]
+    missing = [c for c in ["id", *cols] if c not in df.columns]
+    if missing:
+        raise ValueError(f"{p}: missing columns {missing}")
+    if df["id"].duplicated().any():
+        raise ValueError(f"{p}: duplicated ids, e.g. {df.loc[df['id'].duplicated(), 'id'].iloc[0]!r}")
+    probs = df[cols].astype(float).to_numpy()
+    s = probs.sum(axis=1)
+    if (s <= 0).any() or np.isnan(s).any():
+        raise ValueError(f"{p}: rows without valid probabilities")
+    probs = probs / s[:, None]
+    return dict(zip(df["id"], probs))
+
+
+def teacher_matrix(ids, teacher: dict, smoothing: float = TEACHER_SMOOTHING) -> np.ndarray:
+    """(n, 3) smoothed teacher probabilities for ``ids``; rows whose id has no teacher are NaN (normal loss)."""
+    k = len(LABELS)
+    out = np.full((len(ids), k), np.nan)
+    for i, cid in enumerate(map(str, ids)):
+        t = teacher.get(cid)
+        if t is not None:
+            out[i] = (1.0 - smoothing) * np.asarray(t, dtype=float) + smoothing / k
+    return out
+
+
+def distill_ce(logits, labels, class_w, teacher, alpha: float, sample_w=None):
+    """Class-weighted CE on gold labels mixed with soft CE on teacher probabilities, per row:
+    rows with a teacher: alpha * c[y] * nll(y) + (1 - alpha) * (-sum_k t_k log p_k); rows without (teacher NaN): the
+    normal c[y] * nll(y). The batch loss divides by sum(s * (a * c[y] + 1 - a)) with a = alpha (teacher rows) or 1,
+    so a batch without teacher rows gives exactly ``weighted_ce``."""
+    import torch
+    import torch.nn.functional as F
+
+    logp = F.log_softmax(logits, dim=-1)
+    nll = -logp.gather(1, labels[:, None]).squeeze(1)
+    has = ~torch.isnan(teacher).any(dim=1)
+    t = torch.nan_to_num(teacher, nan=0.0)
+    soft = -(t * logp).sum(dim=1)
+    a = torch.where(has, torch.full_like(nll, float(alpha)), torch.ones_like(nll))
+    cw = class_w[labels]
+    s = torch.ones_like(nll) if sample_w is None else sample_w
+    return (s * (a * cw * nll + (1 - a) * soft)).sum() / (s * (a * cw + (1 - a))).sum()
 
 
 def loss_from_logits(logits: np.ndarray, gold, class_w) -> float:
@@ -250,9 +316,9 @@ class Runner:
             self.model.to(self.device)
         self.collate = make_collate(self.tok)
 
-    def dataset(self, df: pd.DataFrame, weights=None) -> PairDataset:
+    def dataset(self, df: pd.DataFrame, weights=None, teacher=None) -> PairDataset:
         return PairDataset(self.tok, self.cfg["claim"], df["text"].tolist(), df["label"].tolist(),
-                           self.cfg["max_length"], prompt=self.qlora, weights=weights)
+                           self.cfg["max_length"], prompt=self.qlora, weights=weights, teacher=teacher)
 
     def eval_loader(self, df: pd.DataFrame):
         from torch.utils.data import DataLoader
@@ -264,11 +330,13 @@ class Runner:
 
     def fit(self, train: pd.DataFrame, class_w, sample_w=None, val: pd.DataFrame | None = None,
             epochs: float | None = None, schedule_epochs: float | None = None, early_stop: bool = True,
-            stage: str = "main", results_dir: Path | None = None) -> dict:
+            stage: str = "main", results_dir: Path | None = None, teacher=None, alpha: float = 0.5) -> dict:
         """Train on ``train``. With ``val``: evaluate every ``eval_every`` epochs, keep the best weights (early
         stopping with ``early_stopping_patience`` evaluation points when ``early_stop``). ``epochs`` may be
         fractional (final fit); the LR schedule spans ``schedule_epochs`` (default ``epochs``), so a final fit can
-        follow the CV schedule and stop at the CV median best epoch. Returns {"history", "best_epoch"}."""
+        follow the CV schedule and stop at the CV median best epoch. ``teacher``: optional (n, 3) teacher
+        probabilities per training row (NaN = no teacher), trained with ``distill_ce`` and ``alpha``; validation
+        loss stays the gold-label criterion. Returns {"history", "best_epoch"}."""
         import torch
         from torch.utils.data import DataLoader
         from transformers import get_linear_schedule_with_warmup
@@ -278,7 +346,7 @@ class Runner:
         schedule_epochs = float(schedule_epochs or epochs)
         g = torch.Generator()
         g.manual_seed(cfg["seed"])
-        loader = DataLoader(self.dataset(train, sample_w), batch_size=cfg["batch_size"], shuffle=True,
+        loader = DataLoader(self.dataset(train, sample_w, teacher), batch_size=cfg["batch_size"], shuffle=True,
                             collate_fn=self.collate, generator=g)
         n_batches = len(loader)
         max_batches = max(1, int(round(epochs * n_batches)))
@@ -310,10 +378,14 @@ class Runner:
                 labels = batch.pop("labels").to(device)
                 sw = batch.pop("sample_weight", None)
                 sw = sw.to(device) if sw is not None else None
+                tt = batch.pop("teacher", None)
                 batch = {k: v.to(device) for k, v in batch.items()}
                 with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=fp16):
                     logits = model(**batch).logits
-                loss = weighted_ce(logits.float(), labels, cw_t, sw) / cfg["grad_accum"]
+                if tt is None:
+                    loss = weighted_ce(logits.float(), labels, cw_t, sw) / cfg["grad_accum"]
+                else:
+                    loss = distill_ce(logits.float(), labels, cw_t, tt.to(device), alpha, sw) / cfg["grad_accum"]
                 scaler.scale(loss).backward()
                 done += 1
                 last = step == n_batches or done == max_batches
@@ -403,9 +475,17 @@ class Runner:
         train = data["train"]
         cw = class_weights(class_weight_labels(train, cfg)) if cfg["class_weighted"] else np.ones(len(LABELS))
         sw = sample_weights(train, cfg.get("extra_weight")) if cfg.get("extra_weight") is not None else None
+        teacher, distill, alpha = None, None, float(cfg.get("distill_alpha", 0.5))
+        if cfg.get("distill_from"):
+            teacher = teacher_matrix(train["id"].tolist(), load_teacher(cfg["distill_from"]))
+            n_t = int((~np.isnan(teacher).any(axis=1)).sum())
+            distill = {"from": str(cfg["distill_from"]), "alpha": alpha, "smoothing": TEACHER_SMOOTHING,
+                       "train_rows_with_teacher": n_t, "train_rows_without_teacher": len(train) - n_t}
+            print(f"  distillation: {n_t} of {len(train)} training rows have a teacher (alpha {alpha:g})", flush=True)
         r = self.fit(train, cw, sw, val=val, epochs=epochs, schedule_epochs=schedule_epochs, early_stop=early_stop,
-                     results_dir=results_dir)
-        return {"history": history + r["history"], "best_epoch": r["best_epoch"], "class_weights": cw}
+                     results_dir=results_dir, teacher=teacher, alpha=alpha)
+        return {"history": history + r["history"], "best_epoch": r["best_epoch"], "class_weights": cw,
+                "distill": distill}
 
 
 def _sample(df: pd.DataFrame | None, limit: int | None):
@@ -558,6 +638,7 @@ def train_fold(cfg: dict, fold: int, cv_path, limit: int | None = None, results_
         "cost": cfg.get("cost"), "seed": cfg["seed"], "dry_run_limit": limit, "environment": environment(),
         "data": {**data_summary(data), "val_fold": len(val),
                  "class_weights": [round(float(w), 4) for w in res["class_weights"]]},
+        "distill": res.get("distill"),
         "history": res["history"], "best_epoch": res["best_epoch"],
         "best": best_point(res["history"], res["best_epoch"]),
         "selection": "best evaluation point by validation-fold Macro F1 (early stopping); test never loaded",
@@ -636,7 +717,7 @@ def train_final(cfg: dict, mode: str, epochs: float, limit: int | None = None, r
         "data": {**data_summary(data), "class_weights": [round(float(w), 4) for w in res["class_weights"]],
                  "source_a_rows": len(a_train),
                  "source_a_splits": "train+val" if mode == "test-check" else "train+val+test (all labelled)"},
-        "history": res["history"], "seconds_total": None,
+        "distill": res.get("distill"), "history": res["history"], "seconds_total": None,
     }
     if mode == "test-check":
         logits = run.logits(test)

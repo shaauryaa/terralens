@@ -208,7 +208,8 @@ def test_launch_plan_order_budget_and_commands():
     pl = plan.plan(None)
     names = [j["name"] for j in pl["jobs"]]
     assert names[:6] == ["stage0-safety", "cv-a", "cv-c", "cv-b-r0", "cv-b-best", "final"]
-    assert names[6:] in ([], [f"final-mmbert-{pl['best_recipe']}"])
+    scoped = [f"final-mmbert-{pl['best_recipe']}"] if pl["best_recipe"] else []
+    assert names[6:] == scoped + ["cv-distill"]
     s0 = pl["jobs"][0]
     assert s0["available"] and "--safety-net" in s0["cmds"][0] and "--mode all" in s0["cmds"][0]
     assert "--epochs 3 " in s0["cmds"][0]  # best epoch of results/e2_mmbert.json

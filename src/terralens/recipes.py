@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TRANSLATED = ROOT / "data" / "processed" / "translated.csv"
 META = ["src_id", "src_source", "source_dataset", "file"]
 RECIPE_KEYS = ("extra_train", "extra_exclude", "extra_only_labels", "extra_caps", "extra_priority", "extra_max_rows", "extra_weight",
-               "class_weights_from", "two_stage_epochs", "recipe")
+               "class_weights_from", "two_stage_epochs", "recipe", "distill_from", "distill_alpha")
 YOUTUBE = "youtube"
 
 
