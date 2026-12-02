@@ -9,7 +9,9 @@ Usage:
 
 Input: CSV with columns ``Id`` and ``text`` (names matched ignoring case and surrounding spaces; other columns are
 ignored). Read as UTF-8 with or without BOM, every cell as an exact string: Ids such as ``007``, ``1e5``,
-``12345678901234567890`` or `` 5`` are written back exactly as they were.
+``12345678901234567890`` or `` 5`` are written back exactly as they were. The delimiter (comma, semicolon or tab) is
+detected; ``.xlsx`` is accepted when openpyxl is installed. If the header is exactly ``Id,text`` and a row has more
+fields (an unquoted comma inside the comment), the extra fields are joined back into the text (with a warning).
 
 Output: ``<out-dir>/output_<group_id>.csv``, UTF-8 without BOM, header ``Id,label``, one row per input row in the
 input order, labels only Favour / Against / None. Duplicate Ids are kept (with a warning). Empty or whitespace-only
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import sys
 import time
 from collections import Counter
@@ -57,19 +60,84 @@ def _match_column(columns, name: str) -> str:
     return hits[0]
 
 
+DELIMITERS = ",;\t"
+
+
+def sniff_delimiter(sample: str) -> str:
+    """Comma, semicolon or tab. First the header line: the delimiter that splits it into cells named Id and text
+    (comments full of semicolons cannot fool this); else csv.Sniffer on the start of the file; else comma."""
+    first = sample.splitlines()[0] if sample else ""
+    for d in DELIMITERS:
+        cells = {c.strip().strip('"').strip().lower() for c in first.split(d)}
+        if {"id", "text"} <= cells:
+            return d
+    try:
+        return csv.Sniffer().sniff(sample, delimiters=DELIMITERS).delimiter
+    except csv.Error:
+        return ","
+
+
+def _read_xlsx(path: Path) -> list[list[str]]:
+    try:
+        import openpyxl  # noqa: F401
+    except ImportError as e:
+        raise ValueError(f"{path} is an Excel file; install openpyxl (pip install openpyxl) or save it as CSV") from e
+    df = pd.read_excel(path, dtype=str, header=None, keep_default_na=False, na_filter=False, engine="openpyxl")
+    return [[("" if v is None else str(v)) for v in row] for row in df.itertuples(index=False)]
+
+
+def _read_rows(path: Path) -> tuple[list[list[str]], str]:
+    """All rows (header first) as lists of exact strings, and the delimiter used ("xlsx" for Excel)."""
+    if path.suffix.lower() in (".xlsx", ".xlsm"):
+        return _read_xlsx(path), "xlsx"
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{path} is not valid UTF-8 ({e}); save it as UTF-8 and run again") from e
+    delim = sniff_delimiter(text[:65536])
+    rows = [r for r in csv.reader(io.StringIO(text, newline=""), delimiter=delim) if r]  # blank lines skipped
+    return rows, delim
+
+
 def read_input(path: str | Path) -> pd.DataFrame:
-    """Read ``Id`` and ``text`` as exact strings, every row, in file order. Returns columns ``Id``, ``text``."""
+    """Read ``Id`` and ``text`` as exact strings, every row, in file order. Returns columns ``Id``, ``text``.
+
+    The delimiter (comma, semicolon or tab) is detected with csv.Sniffer; ``.xlsx`` is read with openpyxl if it is
+    installed. Rows shorter than the header are padded with empty cells; trailing empty cells beyond the header are
+    ignored. When the header is exactly ``Id`` and ``text`` and a row has more fields (an unquoted delimiter inside
+    the comment), the extra fields are joined back into the text with the delimiter, and the number of such rows is
+    stored in ``df.attrs["joined_rows"]`` (reported as a warning). With any other header such a row is an error.
+    """
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"input file {path} not found")
-    try:
-        df = pd.read_csv(path, encoding="utf-8-sig", dtype=str, keep_default_na=False, na_filter=False,
-                         index_col=False)
-    except UnicodeDecodeError as e:
-        raise ValueError(f"{path} is not valid UTF-8 ({e}); save it as UTF-8 and run again") from e
-    id_col, text_col = _match_column(df.columns, "Id"), _match_column(df.columns, "text")
-    out = pd.DataFrame({"Id": df[id_col].fillna("").astype(str).tolist(),
-                        "text": df[text_col].fillna("").astype(str).tolist()})
+    rows, delim = _read_rows(path)
+    if not rows:
+        raise ValueError(f"{path} is empty; the input must have the columns Id and text")
+    header, body = rows[0], rows[1:]
+    id_col, text_col = _match_column(header, "Id"), _match_column(header, "text")
+    i_id, i_text = header.index(id_col), header.index(text_col)
+    simple = [h.strip().lower() for h in header] == ["id", "text"]
+    width, joined = len(header), 0
+    ids, texts = [], []
+    for n, row in enumerate(body, start=2):
+        if len(row) > width:
+            if simple and any(c != "" for c in row[width:]):
+                sep = "," if delim == "xlsx" else delim
+                extra = row[1:]
+                while len(extra) > 1 and extra[-1] == "":  # trailing empty fields are not part of the text
+                    extra.pop()
+                row = [row[0], sep.join(extra)]
+                joined += 1
+            elif any(c != "" for c in row[width:]):
+                raise ValueError(f"{path}: line {n} has {len(row)} fields but the header has {width}; quote the "
+                                 f"text field or use the header Id,text")
+            row = row[:width]
+        row = row + [""] * (width - len(row))
+        ids.append(row[i_id])
+        texts.append(row[i_text])
+    out = pd.DataFrame({"Id": ids, "text": texts}, dtype=object)
+    out.attrs.update({"joined_rows": joined, "delimiter": delim})
     return out
 
 
@@ -165,12 +233,14 @@ def run_file(predictor, input_path, out_dir=".", group_id: int = 11, limit: int 
     t0 = time.time()
     df = read_input(input_path)
     n_total = len(df)
+    attrs = dict(df.attrs)
     if limit:
         df = df.head(limit).reset_index(drop=True)
     ids, texts = df["Id"].tolist(), df["text"].tolist()
     dup = Counter(ids)
     dups = {i: c for i, c in dup.items() if c > 1}
     blank_raw = sum(1 for t in texts if not t.strip())
+    joined = int(attrs.get("joined_rows", 0))
 
     out = output_path(out_dir, group_id, limit)
     if out.exists():  # never leave an older file behind that could be mistaken for this run's output
@@ -200,6 +270,7 @@ def run_file(predictor, input_path, out_dir=".", group_id: int = 11, limit: int 
         "label_counts": {lab: labels.count(lab) for lab in LABELS},
         "label_counts_by_language": {k: {lab: v[lab] for lab in LABELS} for k, v in sorted(by_lang.items())},
         "duplicate_ids": dups, "empty_text_rows": blank_raw, "empty_after_cleaning_rows": len(empty) - blank_raw,
+        "joined_rows": joined, "delimiter": attrs.get("delimiter", ","),
         "checks_passed": True,
     }
 
@@ -217,6 +288,9 @@ def print_report(rep: dict, load_seconds: float, model_name: str) -> None:
         shown = list(rep["duplicate_ids"].items())[:10]
         print(f"WARNING: {len(rep['duplicate_ids'])} duplicate Ids, all rows kept: {shown}"
               + (" ..." if len(rep["duplicate_ids"]) > 10 else ""))
+    if rep.get("joined_rows"):
+        print(f"WARNING: {rep['joined_rows']} rows had more fields than the header Id,text; the extra fields were "
+              f"joined back into the text with {rep.get('delimiter', ',')!r}")
     if rep["empty_text_rows"]:
         print(f"WARNING: {rep['empty_text_rows']} rows with empty or whitespace-only text -> labelled None")
     if rep["empty_after_cleaning_rows"]:

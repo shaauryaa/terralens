@@ -240,3 +240,84 @@ def test_thousand_rows_finish(tmp_path, tiny_encoder_dir):
     out = read_out(tmp_path / "output_11.csv")
     assert len(out) == 1000 and out["Id"].tolist() == [r[0] for r in rows]
     assert (out["label"][4::5] == "None").all()  # the empty texts
+
+
+# ------------------------------------------------------------------------------------------------ CSV robustness
+
+
+def test_unquoted_commas_in_text_are_joined_back(tmp_path):
+    (tmp_path / "in.csv").write_text("Id,text\n1,hello, world\n2,a,b,c\n3,x, y,\n4,plain\n", encoding="utf-8")
+    df = P.read_input(tmp_path / "in.csv")
+    assert df["Id"].tolist() == ["1", "2", "3", "4"]
+    assert df["text"].tolist() == ["hello, world", "a,b,c", "x, y", "plain"]
+    assert df.attrs["joined_rows"] == 3 and df.attrs["delimiter"] == ","
+
+
+def test_joined_rows_are_reported(tmp_path, keyword_predictor, capsys):
+    (tmp_path / "input.csv").write_text("Id,text\n1,fav, really\n2,aga\n", encoding="utf-8")
+    rep = P.run_file(keyword_predictor, tmp_path / "input.csv", tmp_path)
+    assert rep["joined_rows"] == 1 and keyword_predictor.seen == ["fav, really", "aga"]
+    P.print_report(rep, 0.0, "m")
+    assert "WARNING: 1 rows had more fields than the header Id,text" in capsys.readouterr().out
+
+
+def test_extra_fields_with_another_header_are_an_error(tmp_path):
+    (tmp_path / "in.csv").write_text("Id,text,lang\n1,a,hi,oops\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="fields"):
+        P.read_input(tmp_path / "in.csv")
+    (tmp_path / "ok.csv").write_text("Id,text,lang\n1,a,hi,\n2,b\n", encoding="utf-8")
+    df = P.read_input(tmp_path / "ok.csv")  # trailing empty cell ignored, short row padded
+    assert df["text"].tolist() == ["a", "b"]
+
+
+@pytest.mark.parametrize("delim", [";", "\t"])
+def test_semicolon_and_tab_files(tmp_path, delim):
+    body = f"Id{delim}text\n007{delim}hello, world\n1e5{delim}second part\n"
+    (tmp_path / "in.csv").write_text(body, encoding="utf-8-sig")
+    df = P.read_input(tmp_path / "in.csv")
+    assert df.attrs["delimiter"] == delim and df["Id"].tolist() == ["007", "1e5"]
+    assert df["text"].tolist() == ["hello, world", "second part"]
+
+
+def test_semicolons_inside_comments_do_not_fool_the_sniffer(tmp_path):
+    (tmp_path / "in.csv").write_text("Id,text\n1,a;b;c;d\n2,e;f;g;h\n3,i;j;k;l\n", encoding="utf-8")
+    df = P.read_input(tmp_path / "in.csv")
+    assert df.attrs["delimiter"] == "," and df["text"].tolist() == ["a;b;c;d", "e;f;g;h", "i;j;k;l"]
+
+
+def test_quoted_multiline_text_and_blank_lines(tmp_path):
+    (tmp_path / "in.csv").write_text('Id,text\n1,"line one\nline two, with comma"\n\n2,b\n', encoding="utf-8")
+    df = P.read_input(tmp_path / "in.csv")
+    assert df["Id"].tolist() == ["1", "2"] and df["text"][0] == "line one\nline two, with comma"
+    assert df.attrs["joined_rows"] == 0
+
+
+def test_xlsx_input(tmp_path):
+    pytest.importorskip("openpyxl")
+    pd.DataFrame({"Id": ["007", "abc", "1e5"], "text": ["hello, world", "", "x"]}).to_excel(
+        tmp_path / "in.xlsx", index=False)
+    df = P.read_input(tmp_path / "in.xlsx")
+    assert df["Id"].tolist() == ["007", "abc", "1e5"] and df["text"].tolist() == ["hello, world", "", "x"]
+    assert df.attrs["delimiter"] == "xlsx"
+
+
+def test_xlsx_without_openpyxl_fails_clearly(tmp_path, monkeypatch):
+    import builtins
+
+    real = builtins.__import__
+
+    def fake(name, *a, **k):
+        if name == "openpyxl":
+            raise ImportError("no openpyxl")
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake)
+    (tmp_path / "in.xlsx").write_bytes(b"PK")
+    with pytest.raises(ValueError, match="openpyxl"):
+        P.read_input(tmp_path / "in.xlsx")
+
+
+def test_empty_file_fails_clearly(tmp_path):
+    (tmp_path / "in.csv").write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty"):
+        P.read_input(tmp_path / "in.csv")
