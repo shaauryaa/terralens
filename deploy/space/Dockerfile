@@ -3,7 +3,10 @@
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    HOME=/home/user HF_HOME=/home/user/.cache/huggingface PYTHONPATH=/home/user/app
+    HOME=/home/user HF_HOME=/home/user/.cache/huggingface PYTHONPATH=/home/user/app \
+    TERRALENS_THREADS=2
+# TERRALENS_THREADS=2 matches the free Space (2 vCPU) and the 2-thread delivery check; inside a container the
+# visible core count can be the host's, which would oversubscribe the 2 vCPU. A Space variable overrides it.
 
 # Hugging Face Spaces run the container as user 1000.
 RUN useradd --create-home --uid 1000 user

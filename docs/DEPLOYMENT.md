@@ -32,29 +32,45 @@ The model weights live in a separate Hub model repo; the Space loads them at sta
 
 ## Steps (in order)
 
+The hosted model is `outputs/models/cv_mmbert_r5` (mmBERT-base, recipe R5, seed 42, trained on all labelled data by
+the Kaggle job `final-mmbert-r5`; card in `model_card.json`). Replace `USER` below with the Hugging Face user name.
+
 1. Create a Hugging Face account and a **write** token (Settings → Access Tokens).
 2. Log in on the laptop: `hf auth login` (the token is stored locally, never passed on the command line).
-3. Push the final model folder to a model repo:
+3. Push the model folder to a public model repo (about 1.2 GB; check the file list with the dry run first):
    ```
-   python scripts/push_to_hub.py --model-dir outputs/models/<final_model> --repo-id USER/terralens-model --dry-run
-   python scripts/push_to_hub.py --model-dir outputs/models/<final_model> --repo-id USER/terralens-model
+   python scripts/push_to_hub.py --model-dir outputs/models/cv_mmbert_r5 --repo-id USER/terralens-mmbert-r5 --dry-run
+   python scripts/push_to_hub.py --model-dir outputs/models/cv_mmbert_r5 --repo-id USER/terralens-mmbert-r5
    ```
-   A private model repo also works if the Space has an `HF_TOKEN` secret with read access; a public repo is simpler.
+   The dry run lists 6 files: `README.md` (Hub page with the CV and test-check numbers), `config.json`,
+   `model.safetensors`, `model_card.json`, `tokenizer.json`, `tokenizer_config.json`. A private model repo also
+   works if the Space has an `HF_TOKEN` secret with read access; a public repo is simpler.
 4. Build and push the Space:
    ```
    python scripts/build_space.py --out outputs/space                       # build only; inspect the folder
-   python scripts/build_space.py --out outputs/space --model-id USER/terralens-model --push --space-id USER/terralens
+   python scripts/build_space.py --out outputs/space --model-id USER/terralens-mmbert-r5 --push --space-id USER/terralens
    ```
-   This creates the Space (SDK docker), sets `TERRALENS_MODEL`, and uploads `Dockerfile`, `requirements.txt`,
-   `app/` and the needed `terralens/` modules. The first build takes several minutes (CPU torch download).
-5. Check it end to end (also wakes it up):
+   This creates the Space (SDK docker, free CPU basic), sets the variable `TERRALENS_MODEL`, and uploads
+   `Dockerfile`, `README.md`, `requirements.txt`, `app/` and the needed `terralens/` modules (18 files). The
+   Dockerfile sets `TERRALENS_THREADS=2` (the free tier's 2 vCPU). The first build takes several minutes (CPU torch
+   download); the first start then downloads the model from the Hub.
+5. Optional, the LLM vote: add the secret `GEMINI_API_KEY` (and `GROQ_API_KEY`) in the Space settings (see "Hybrid"
+   below) and restart the Space. Without keys the Space runs the fine-tuned model alone.
+6. Check it end to end (also wakes it up):
    ```
    python scripts/check_space.py --space USER/terralens --input outputs/mock/input.csv \
-       --local-model outputs/models/<final_model>
+       --local-model outputs/models/cv_mmbert_r5
    ```
    It calls health, classify and the predict-file job flow (submit, poll, download), checks the returned file like
-   the command line does, compares its
-   labels with a local run of the same model (0 differences expected) and writes `outputs/space_check/check_report.json`.
+   the command line does, compares its labels with a local run of the same model and writes
+   `outputs/space_check/check_report.json`. Without LLM keys, 0 label differences are expected; with the LLM vote
+   switched on, some labels differ by design (the vote changes them), so check the Id checks and the job summary
+   instead. The time it reports is the first real measurement of objective O7 on the hosted app.
+7. Put the Space link in the README (section "2. Hosted demo").
+
+The same Space folder was run locally before upload (`uvicorn` from `outputs/space`, `TERRALENS_MODEL` pointing to
+`outputs/models/cv_mmbert_r5`, 2 threads, LLM off) and `check_space.py --url http://127.0.0.1:7860 --limit 100
+--local-model outputs/models/cv_mmbert_r5` passed with 0 label differences.
 
 ## Before the presentation
 
@@ -67,7 +83,7 @@ the presentation; the script waits up to 10 minutes for a sleeping Space to star
 TERRALENS_MODEL=outputs/models/<model> uvicorn app.main:app --app-dir deploy/space --port 7860
 ```
 Open http://127.0.0.1:7860. With Docker: `docker build -t terralens outputs/space` and
-`docker run -p 7860:7860 -e TERRALENS_MODEL=USER/terralens-model terralens`.
+`docker run -p 7860:7860 -e TERRALENS_MODEL=USER/terralens-mmbert-r5 terralens`.
 
 ## Limits
 
@@ -97,16 +113,21 @@ produced in time by the fine-tuned model. The measured effect on the test split 
 
 ## Which model is hosted
 
-An mmBERT-sized encoder runs on the free CPU Space at roughly 4 minutes per 1,000 comments (estimated from laptop
-CPU runs; measure with `check_space.py`). A Qwen3-4B QLoRA model is far too slow there (estimated about 3 hours per
-1,000 comments). If the selected final system is QLoRA (or an ensemble containing it), the options are:
+Hosted: `cv_mmbert_r5`, seed 42 only, plus the optional LLM vote. It is the best of the models that meet O7 on the
+free CPU tier:
 
-1. host the best encoder or encoder ensemble on the free Space, and produce the submission file with the GPU path
-   below; or
-2. a paid GPU Space.
+- Laptop CPU limited to 2 threads, 1,000 adversarial mock rows: 181.4 s on the command line and 182.3 s through the
+  app's file job, every Id kept in order (`results/delivery_check_cv_mmbert_r5_t2.json`). The hosted Space is not
+  measured yet (step 6 measures it).
+- A 3-seed average (seeds 42, 43, 44) would take about 3 x 182 s, over the 8-minute margin, so it is not hosted.
+- The cross-validation winner, the mmBERT + QLoRA Qwen3-4B ensemble (`results/cv/selection_final.json`), is not
+  hostable on the free CPU: QLoRA alone is estimated at about 141 minutes per 1,000 rows on 2 threads
+  (`results/qlora_cpu_estimate.json`).
+- With the LLM vote on, the Gemini requests come after the model pass; the request budget (80) and time budget
+  (`TERRALENS_LLM_MAX_SECONDS`, 360 s) cap the extra time, and rows without an answer keep the model's label.
 
-The model that is hosted and the model that produced `output_11.csv` must be the same, or the difference must be
-stated in the README and the paper.
+The hosted model and the model that produced `output_11.csv` must be the same, or the difference must be stated in
+the README and the paper.
 
 ## Backup plans
 
@@ -117,7 +138,7 @@ b. **Kaggle GPU:** the generic job in `scripts/kaggle_jobs.py` can run the predi
    kernel and return the output through `fetch` (results/predictions/** is copied back). Not tested yet:
    ```
    python scripts/kaggle_jobs.py push --name predict-hidden --include outputs/hidden/input.csv \
-       --cmd "python -m terralens.predict --input outputs/hidden/input.csv --model USER/terralens-model --group-id 11 --out-dir results/predictions/hidden"
+       --cmd "python -m terralens.predict --input outputs/hidden/input.csv --model USER/terralens-mmbert-r5 --group-id 11 --out-dir results/predictions/hidden"
    python scripts/kaggle_jobs.py status --name predict-hidden
    python scripts/kaggle_jobs.py fetch --name predict-hidden --no-models
    ```
