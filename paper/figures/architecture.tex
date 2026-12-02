@@ -57,11 +57,13 @@
 \node[model] (QB) at (13.4,-1.6) {\code{QB}\\ Qwen3-4B base\\ \detail{frozen, 4-bit NF4;\\ last-token pooling}};
 \node[model, minimum height=1.0cm] (LA) at (13.4,-3.35) {\code{LA}\enspace LoRA, r = 16\\ \detail{on attention and\\ MLP projections}};
 \draw[line width=0.6pt, densely dotted] (LA) -- (QB);
+\node[model] (PL) at (13.4,5.6) {\code{PL}\\ Qwen3-8B, prompted\\ \detail{4-bit; 0- or 5-shot,\\ examples from training\\ folds; no fine-tuning}};
 
 \node[head] (CH1) at (16.35,2.2) {\code{CH}\\ 3-way head};
 \node[head] (SM1) at (18.55,2.2) {\code{SM}\\ Softmax};
 \node[head] (CH2) at (16.35,-1.6) {\code{CH}\\ 3-way head};
 \node[head] (SM2) at (18.55,-1.6) {\code{SM}\\ Softmax};
+\node[head, text width=3.6cm] (LP) at (17.45,5.6) {\code{LP}\\ Label parsing\\ \detail{generated label to\\ one-hot probabilities}};
 
 \node[prep, text width=1.9cm] (EN) at (21.4,0.3) {\code{EN}\\ Ensemble\\ \detail{(optional)\\ probability\\ averaging}};
 \node[data] (OUT) at (24.5,0.3) {\code{OUT}\\ Stance label\\ \detail{Favour, Against or None;\\ output\_11.csv with\\ Ids in input order}};
@@ -77,6 +79,10 @@
 \draw[flow] (CH2) -- (SM2);
 \draw[flow] (SM1.east) -- ++(0.55,0) |- (EN.west);
 \draw[flow] (SM2.east) -- ++(0.55,0) |- (EN.west);
+\draw[flow] (TK.east) -- ++(0.6,0) |- (PL.west);
+\draw[flow] (PL) -- (LP);
+\coordinate (J) at ($(SM1.east)+(0.55,0)$);
+\draw[flow] (LP.east) -- (LP.east -| J) |- (EN.west);
 \draw[flow] (EN) -- (OUT);
 
 % sub-system groups
@@ -84,7 +90,9 @@
   \node[group, fit=(PP)(PF)(TK)] (gPre) {};
   \node[group, fit=(ENC)(SM1)] (gEnc) {};
   \node[group, fit=(QB)(LA)(SM2)] (gQl) {};
+  \node[group, fit=(PL)(LP)] (gLLM) {};
 \end{scope}
+\node[glabel] at (gLLM.north west) {Prompted-LLM path (Qwen3-8B; enters EN only if selected by CV)};
 \node[glabel] at (gPre.north west) {Preprocessing};
 \node[glabel] at (gEnc.north west) {Encoder path (mmBERT)};
 \node[glabel] at (gQl.north west) {QLoRA path (Qwen3-4B)};
@@ -103,46 +111,62 @@
   \node[tag, font=\scriptsize, anchor=north, align=center] at ([yshift=-8pt]EN.south)
     {deployed path:\\ chosen by\\ CV selection};}{}
 
-% ---------------- Training sub-system ----------------
-\node[src] (SA) at (0,-5.75) {\code{SA}\enspace Source A\\ \detail{real YouTube comments}};
-\node[src] (SB) at (0,-6.85) {\code{SB}\enspace Source B\\ \detail{translated English data}};
-\node[src] (SC) at (0,-7.95) {\code{SC}\enspace Source C\\ \detail{romanised copies}};
-\node[src] (SD) at (0,-9.05) {\code{SD}\enspace Source D\\ \detail{synthetic comments}};
+% ---------------- Annotation sub-system (labels for Source A) ----------------
+\node[src] (L1) at (0,-3.3) {\code{L1}\enspace Claude Sonnet\\ \detail{labeller (every comment)}};
+\node[src] (L2) at (0,-4.45) {\code{L2}\enspace Gemini labeller\\ \detail{gemini-3.5-flash-lite}};
+\node[train] (AD) at (3.6,-3.875) {\code{AD}\\ gpt-oss-120b\\ adjudicator\\ \detail{only on L1/L2 disagreement;\\ 3-way splits dropped}};
+\draw[flow] (L1.east) -- ++(0.35,0) |- (AD.west);
+\draw[flow] (L2.east) -- ++(0.35,0) |- (AD.west);
 
-\node[train] (RS) at (3.6,-7.4) {\code{RS}\\ Recipe sampler\\ \detail{R0--R5; leakage and\\ near-duplicate guards}};
-\node[train] (CW) at (6.8,-7.4) {\code{CW}\\ Class-weighted\\ cross-entropy loss};
-\node[train] (CV) at (10.0,-7.4) {\code{CV}\\ 5-fold video-grouped\\ cross-validation\\ \detail{selects recipe and model}};
-\node[train] (FF) at (13.4,-7.4) {\code{FF}\\ Final fit\\ \detail{all labelled Source A\\ comments + recipe data;\\ fixed epochs}};
+\begin{scope}[on background layer]
+  \node[group, fit=(L1)(L2)(AD)] (gAnn) {};
+\end{scope}
+\node[glabel] at (gAnn.north west) {Annotation of Source A (L1 vs L2: Cohen's $\kappa$ = 0.717)};
+
+% ---------------- Training sub-system ----------------
+\node[src] (SA) at (0,-6.65) {\code{SA}\enspace Source A\\ \detail{real YouTube comments}};
+\node[src] (SB) at (0,-7.9) {\code{SB}\enspace Source B\\ \detail{translated English data}};
+\node[src] (SC) at (0,-9.15) {\code{SC}\enspace Source C\\ \detail{romanised copies}};
+\node[src] (SD) at (0,-10.4) {\code{SD}\enspace Source D\\ \detail{synthetic comments}};
+
+\node[train] (RS) at (3.6,-8.525) {\code{RS}\\ Recipe sampler\\ \detail{R0--R5; leakage and\\ near-duplicate guards}};
+\node[train] (CW) at (6.8,-8.525) {\code{CW}\\ Class-weighted\\ cross-entropy loss};
+\node[train] (CV) at (10.0,-8.525) {\code{CV}\\ 5-fold video-grouped\\ cross-validation\\ \detail{selects recipe and model}};
+\node[train] (FF) at (13.4,-8.525) {\code{FF}\\ Final fit\\ \detail{all labelled Source A\\ comments + recipe data;\\ fixed epochs}};
 
 \foreach \s in {SA,SB,SC,SD} \draw[flow] (\s.east) -- ++(0.35,0) |- (RS.west);
 \draw[flow] (RS) -- (CW);
 \draw[flow] (CW) -- (CV);
 \draw[flow] (CV) -- (FF);
+\draw[flow] (AD.south) -- (AD.south |- 0,-5.85) -| (SA.north)
+  node[pos=0.25, above, font=\scriptsize] {agreed or adjudicated labels};
 
 \begin{scope}[on background layer]
   \node[group, fit=(SA)(SD)(RS)(FF)] (gTrain) {};
 \end{scope}
-\node[glabel] at (gTrain.north west) {Training sub-system (offline, Kaggle T4 GPU)};
+\node[glabel, anchor=north west] at (gTrain.south west) {Training sub-system (offline, Kaggle T4 GPU)};
 
 \draw[weak] (FF.north) -- (FF.north |- gQl.south)
-  node[pos=0.78, left, font=\scriptsize, align=right] {trained weights\\ (either path)};
+  node[pos=0.72, right, font=\scriptsize, align=left] {trained weights\\ (encoder or\\ QLoRA path)};
 
 % ---------------- Legend ----------------
 \node[anchor=north west, font=\scriptsize, inner sep=4pt, draw=black, line width=0.5pt]
-  (LEG) at (16.2,-4.75) {%
+  (LEG) at (16.2,-5.4) {%
   \renewcommand{\arraystretch}{1.1}%
   \begin{tabular}{@{}l@{\hspace{5pt}}l@{\hspace{12pt}}l@{\hspace{5pt}}l@{}}
   \multicolumn{4}{@{}l}{\textbf{Legend}}\\ \hline
-  IN  & Input comment                     & EN  & Ensemble (probability averaging) \\
-  PP  & Text normalisation (clean\_text)  & OUT & Output label / output\_11.csv \\
-  PF  & Claim--comment pairing / prompt   & SA  & Source A: real YouTube comments \\
-  TK  & Tokeniser                         & SB  & Source B: machine-translated \\
-  ENC & mmBERT-base encoder               & SC  & Source C: romanised copies \\
-  QB  & Qwen3-4B base model (4-bit)       & SD  & Source D: synthetic comments \\
-  LA  & LoRA adapters (QLoRA)             & RS  & Recipe sampler (R0--R5) \\
+  IN  & Input comment                     & OUT & Output label / output\_11.csv \\
+  PP  & Text normalisation (clean\_text)  & L1  & Claude Sonnet labeller \\
+  PF  & Claim--comment pairing / prompt   & L2  & Gemini labeller \\
+  TK  & Tokeniser                         & AD  & gpt-oss-120b adjudicator \\
+  ENC & mmBERT-base encoder               & SA  & Source A: real YouTube comments \\
+  QB  & Qwen3-4B base model (4-bit)       & SB  & Source B: machine-translated \\
+  LA  & LoRA adapters (QLoRA)             & SC  & Source C: romanised copies \\
+  PL  & Prompted Qwen3-8B (few-shot)      & SD  & Source D: synthetic comments \\
+  LP  & Label parsing to one-hot          & RS  & Recipe sampler (R0--R5) \\
   CH  & 3-way classification head         & CW  & Class-weighted loss \\
   SM  & Softmax                           & CV  & 5-fold video-grouped CV \\
-      &                                   & FF  & Final fit on all labelled data \\
+  EN  & Ensemble (probability averaging)  & FF  & Final fit on all labelled data \\
   \end{tabular}};
 
 % block-type key

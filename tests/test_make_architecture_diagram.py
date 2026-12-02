@@ -14,7 +14,7 @@ def test_source_has_marker_and_all_codes():
     tex = mad.SOURCE.read_text(encoding="utf-8")
     assert mad.deployed_value(tex) in mad.DEPLOYED_CHOICES
     for code in ["IN", "PP", "PF", "TK", "ENC", "QB", "LA", "CH", "SM", "EN", "OUT",
-                 "SA", "SB", "SC", "SD", "RS", "CW", "CV", "FF"]:
+                 "SA", "SB", "SC", "SD", "RS", "CW", "CV", "FF", "PL", "LP", "L1", "L2", "AD"]:
         assert f"\\code{{{code}}}" in tex, code
 
 
