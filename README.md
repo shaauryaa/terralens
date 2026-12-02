@@ -105,6 +105,11 @@ Full documentation: [data/DATASHEET.md](data/DATASHEET.md). Labels without comme
   translated into Hindi and Bengali with IndicTrans2 (Source B), checked against every held-out set for near
   duplicates (0 dropped), and enter training only through the data recipes R1 to R5, which cross-validation compares
   with the YouTube-only control R0. Sources, licences and label mappings: [data/DATASHEET.md](data/DATASHEET.md).
+  Measured effect (Stage A, mmBERT-base, pooled out-of-fold): the extra data (Source B together with romanised and
+  synthetic rows) raised the selection score from 0.577 (R0) to 0.642 (R5, selected), Macro F1 from 0.601 to 0.637
+  and Against F1 from 0.263 to 0.373. These gains are fold-count based (R1 beat R0 and R5 beat R1 in 4 of 5
+  folds); the paired video-bootstrap 95% CIs of the selection score do not exclude 0, and the effect of Source B alone is not separated from C and D
+  ([reports/cv_results.md](reports/cv_results.md), `results/cv/selection_stage_a.json`).
 
 ## 5. Reproduce training
 

@@ -433,6 +433,12 @@ into Hindi and Bengali, English stance data was machine-translated (`results/tra
 - **How it entered training:** only through the data recipes R1 to R5 (`configs/cv_mmbert_r*.yaml`, compared with
   the R0 control under 5-fold video-grouped CV; `docs/TRAINING.md`), and in the earlier fixed-split experiment E3.
   Its measured effect is reported in `reports/cv_results.md`.
+- **Measured effect (Stage A CV, mmBERT-base, pooled out-of-fold, 3,287 comments):** the recipes add Source B
+  together with romanised (C) and synthetic (D) rows, so the CV measures the extra data as a whole, not Source B
+  alone. Selection score R0 0.577; R1 0.610, R2 0.589, R3 0.611, R4 0.639, R5 0.642. Macro F1 R0 0.601 vs R5 0.637;
+  Against F1 R0 0.263 vs R5 0.373; balanced-prior Macro F1 R0 0.553 vs R5 0.648, so most of the gain is on the
+  balanced-prior score. R1 beat R0 and R5 beat R1 in 4 of 5 folds; the paired video-bootstrap 95% CIs of the
+  selection score for these steps do not exclude 0 (R5 vs R1 Macro F1: +0.048, CI [0.001, 0.091]). R5 was selected (`results/cv/selection_stage_a.json`).
 
 ## Source C: romanised copies (training only)
 
