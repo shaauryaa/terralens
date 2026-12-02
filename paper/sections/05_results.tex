@@ -65,8 +65,10 @@ R4 & 0.644 [0.590, 0.687] & 0.400 & 0.634 & 0.639 & 0.647 / 0.611 \\
 \end{table}
 
 \subsection{Final comparison and test check}
-Stage~B (QLoRA with R0 and with the chosen recipe), Stage~C (prompted Qwen3-8B under the same folds) and
-probability-averaging ensembles are compared with the same rule. Their pooled OOF Macro F1 is \pending{}, the
+Stage~B trains QLoRA only with the recipe chosen in Stage~A (R5, folds 0--2 under the 240-GPU-minute budget);
+there is no QLoRA R0 control, because Stage~A already measured the effect of the extra data and the shared GPU
+quota (two sessions at a time) was needed for the final model. Stage~B, Stage~C (prompted Qwen3-8B under the same
+folds) and probability-averaging ensembles are compared with the same rule. Their pooled OOF Macro F1 is \pending{}, the
 selected system is \pending{}, and its single test check gives Macro F1 \pending{}, Against F1 \pending{},
 Hindi / Bengali Macro F1 \pending{} / \pending{}, and balanced-prior Macro F1 \pending{}.
 
