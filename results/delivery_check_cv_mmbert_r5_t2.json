@@ -1,0 +1,80 @@
+{
+  "experiment_id": "delivery_check_cv_mmbert_r5_t2",
+  "timestamp": "2026-12-02T21:40:53+00:00",
+  "config": {
+    "model": "outputs/models/cv_mmbert_r5",
+    "input": "outputs\\mock\\input.csv",
+    "rows": 1000,
+    "limit": null,
+    "group_id": 11,
+    "device": "cpu",
+    "batch_size": 32,
+    "cpu_threads": 2,
+    "seed": 42
+  },
+  "input_properties": {
+    "duplicate_id_values": 4,
+    "empty_text_rows": 5,
+    "empty_after_cleaning_rows": 0,
+    "id_forms": "leading zeros, >int64 integers, float-like, strings, leading space, negative, decimal (scripts/make_mock_input.py)"
+  },
+  "model_load_seconds": 19.9,
+  "cli": {
+    "rows_in": 1000,
+    "rows_out": 1000,
+    "ids_identical_in_order": true,
+    "ids_preserved_pct": 100.0,
+    "first_id_difference_row": null,
+    "header_ok": true,
+    "no_bom": true,
+    "labels_valid": true,
+    "label_counts": {
+      "Favour": 276,
+      "Against": 38,
+      "None": 686
+    },
+    "seconds": 181.4,
+    "rows_per_second": 5.51,
+    "ids_match_gold_file": true,
+    "passed": true
+  },
+  "app_local": {
+    "rows_in": 1000,
+    "rows_out": 1000,
+    "ids_identical_in_order": true,
+    "ids_preserved_pct": 100.0,
+    "first_id_difference_row": null,
+    "header_ok": true,
+    "no_bom": true,
+    "labels_valid": true,
+    "label_counts": {
+      "Favour": 276,
+      "Against": 38,
+      "None": 686
+    },
+    "seconds": 182.3,
+    "rows_per_second": 5.49,
+    "ids_match_gold_file": true,
+    "passed": true,
+    "status_code": 200,
+    "route": "POST /api/predict-file (job) -> GET /api/jobs/<id> polled every 0.5 s -> GET /api/jobs/<id>/download",
+    "job_status_polls": 352,
+    "job_rows_done": 1000,
+    "summary_header_checks_passed": true,
+    "identical_to_cli_file": true
+  },
+  "o6_ids_preserved_pct": 100.0,
+  "o6_met": true,
+  "o7_local_cpu_seconds_1000_rows_equivalent": 182.3,
+  "o7_note": "LOCAL CPU timing of /api/predict-file via TestClient on this machine (model already loaded); the hosted app's timing is not measured yet.",
+  "accuracy_note": "No accuracy is recorded: the mock comments can be in the model's training data.",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "torch": "2.15.0+cpu",
+    "cuda": null,
+    "transformers": "5.23.0",
+    "processor": "Intel64 Family 6 Model 140 Stepping 2, GenuineIntel",
+    "torch_threads": 2
+  }
+}

@@ -1,0 +1,497 @@
+{
+  "experiment_id": "final_test_check",
+  "timestamp": "2026-12-02T18:58:33+00:00",
+  "kind": "final_test_check",
+  "exp_id_base": "cv_mmbert_r5",
+  "mode": "test-check",
+  "role": "final",
+  "config": {
+    "claim": "Climate change and global warming is a serious concern.",
+    "max_length": 128,
+    "lr": 2e-05,
+    "batch_size": 32,
+    "grad_accum": 1,
+    "epochs": 5,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "fp16": true,
+    "class_weighted": true,
+    "early_stopping_patience": 1,
+    "eval_every": 1.0,
+    "seed": 42,
+    "extra_train": [
+      "data/processed/translated.csv",
+      "data/processed/romanised.csv",
+      "data/processed/synthetic.csv"
+    ],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "near_dup_check": true,
+    "eval_batch_size": 64,
+    "n_boot": 1000,
+    "extra_eval": {},
+    "final_extra_eval": {
+      "challenge": "data/challenge/challenge.csv",
+      "test_noisy": "data/processed/test_noisy.csv"
+    },
+    "exp_suffix": "",
+    "recipe": "r5",
+    "model_name": "jhu-clsp/mmBERT-base",
+    "cost": 1,
+    "extra_exclude": [
+      "kaggle_climate_sentiment:Against"
+    ]
+  },
+  "recipe": {
+    "extra_train": [
+      "data/processed/translated.csv",
+      "data/processed/romanised.csv",
+      "data/processed/synthetic.csv"
+    ],
+    "extra_exclude": [
+      "kaggle_climate_sentiment:Against"
+    ],
+    "class_weights_from": "all",
+    "two_stage_epochs": 0,
+    "recipe": "r5"
+  },
+  "seed": 42,
+  "epochs": 3.0,
+  "schedule_epochs": 5.0,
+  "early_stopping": false,
+  "offsets": null,
+  "dry_run_limit": null,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "torch": "2.11.0+cu130",
+    "cuda": "Tesla T4",
+    "transformers": "5.20.2"
+  },
+  "cv_reference": {
+    "file": "results/cv/cv_mmbert_r5_summary.json",
+    "pooled_macro_f1": 0.6373,
+    "balanced_prior_macro_f1": 0.6477,
+    "selection_score": 0.6425,
+    "median_best_epoch": 3.0
+  },
+  "data": {
+    "train": 10078,
+    "train_by_source": {
+      "translated": 4330,
+      "youtube": 3287,
+      "romanised": 1991,
+      "synthetic": 470
+    },
+    "train_label": {
+      "Favour": 3256,
+      "Against": 1096,
+      "None": 5726
+    },
+    "stage1": 0,
+    "recipe_report": {
+      "source_a_train": 3287,
+      "extra_loaded": 11514,
+      "dropped_romanised_copies_of_held_out": 0,
+      "dropped_matching_held_out": {
+        "exact": 0,
+        "near_dup": 0
+      },
+      "recipe": {
+        "rows_in": 11514,
+        "excluded": 4723,
+        "rows_out": 6791,
+        "label": {
+          "Favour": 2598,
+          "Against": 1017,
+          "None": 3176
+        },
+        "by_source_dataset": {
+          "kaggle_climate_sentiment": 2637,
+          "gwsd": 2539,
+          "youtube_romanised": 723,
+          "synthetic": 470,
+          "climatestance_reddit": 225,
+          "semeval_climate": 100,
+          "climatestance_gold": 97
+        }
+      },
+      "two_stage_epochs": 0,
+      "train_rows": 10078,
+      "train_mix": {
+        "Favour": 0.3231,
+        "Against": 0.1088,
+        "None": 0.5682
+      },
+      "train_label": {
+        "Favour": 3256,
+        "Against": 1096,
+        "None": 5726
+      },
+      "stage1_rows": 0,
+      "stage1_mix": null,
+      "extra_rows_used": 6791
+    },
+    "class_weights": [
+      1.0317,
+      3.0651,
+      0.5867
+    ],
+    "source_a_rows": 3287,
+    "source_a_splits": "train+val"
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "stage": "main",
+      "train_loss": 0.9267,
+      "epoch_seconds": 128.3
+    },
+    {
+      "epoch": 2.0,
+      "stage": "main",
+      "train_loss": 0.5616,
+      "epoch_seconds": 133.5
+    },
+    {
+      "epoch": 3.0,
+      "stage": "main",
+      "train_loss": 0.2536,
+      "epoch_seconds": 132.4
+    }
+  ],
+  "seconds_total": 408.3,
+  "test": {
+    "n": 538,
+    "macro_f1": 0.5629,
+    "against_f1": 0.1379,
+    "accuracy": 0.8011,
+    "per_class": {
+      "Favour": {
+        "precision": 0.7724,
+        "recall": 0.609,
+        "f1": 0.681,
+        "support": 156
+      },
+      "Against": {
+        "precision": 0.25,
+        "recall": 0.0952,
+        "f1": 0.1379,
+        "support": 21
+      },
+      "None": {
+        "precision": 0.8206,
+        "recall": 0.9252,
+        "f1": 0.8698,
+        "support": 361
+      }
+    },
+    "confusion_matrix": {
+      "rows_gold_cols_pred": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "matrix": [
+        [
+          95,
+          3,
+          58
+        ],
+        [
+          4,
+          2,
+          15
+        ],
+        [
+          24,
+          3,
+          334
+        ]
+      ]
+    },
+    "ci95": {
+      "macro_f1": [
+        0.5043,
+        0.6238
+      ],
+      "against_f1": [
+        0.0,
+        0.2963
+      ],
+      "n_resamples": 1000,
+      "seed": 42
+    },
+    "by_lang": {
+      "bn": {
+        "n": 211,
+        "macro_f1": 0.5568,
+        "against_f1": 0.0
+      },
+      "hi": {
+        "n": 327,
+        "macro_f1": 0.5422,
+        "against_f1": 0.16
+      }
+    },
+    "by_script": {
+      "bengali": {
+        "n": 144,
+        "macro_f1": 0.5602,
+        "against_f1": 0.0
+      },
+      "devanagari": {
+        "n": 136,
+        "macro_f1": 0.4659,
+        "against_f1": 0.0
+      },
+      "latin": {
+        "n": 242,
+        "macro_f1": 0.5721,
+        "against_f1": 0.25
+      },
+      "mixed": {
+        "n": 16,
+        "macro_f1": 0.5877,
+        "against_f1": 0.0
+      }
+    },
+    "ci95_video": {
+      "n_videos": 10,
+      "draws": 1000,
+      "seed": 42,
+      "unit": "video",
+      "macro_f1": [
+        0.496,
+        0.6585
+      ],
+      "against_f1": [
+        0.0,
+        0.4
+      ],
+      "accuracy": [
+        0.7476,
+        0.8944
+      ]
+    },
+    "balanced_prior": {
+      "mean": 0.4784,
+      "p2.5": 0.4436,
+      "p97.5": 0.5139,
+      "draws": 1000,
+      "seed": 42,
+      "rows_per_class": 179,
+      "classes_missing": []
+    }
+  },
+  "note": "Only test scoring of the final system: fixed epochs from CV, no early stopping, no offsets.",
+  "extra_eval": {
+    "challenge": {
+      "source": "data/challenge/challenge.csv",
+      "n": 217,
+      "macro_f1": 0.7666,
+      "against_f1": 0.7627,
+      "accuracy": 0.7972,
+      "per_class": {
+        "Favour": {
+          "precision": 0.7674,
+          "recall": 0.569,
+          "f1": 0.6535,
+          "support": 58
+        },
+        "Against": {
+          "precision": 0.7143,
+          "recall": 0.8182,
+          "f1": 0.7627,
+          "support": 55
+        },
+        "None": {
+          "precision": 0.8559,
+          "recall": 0.9135,
+          "f1": 0.8837,
+          "support": 104
+        }
+      },
+      "confusion_matrix": {
+        "rows_gold_cols_pred": [
+          "Favour",
+          "Against",
+          "None"
+        ],
+        "matrix": [
+          [
+            33,
+            15,
+            10
+          ],
+          [
+            4,
+            45,
+            6
+          ],
+          [
+            6,
+            3,
+            95
+          ]
+        ]
+      },
+      "ci95": {
+        "macro_f1": [
+          0.7052,
+          0.8241
+        ],
+        "against_f1": [
+          0.6731,
+          0.8413
+        ],
+        "n_resamples": 1000,
+        "seed": 42
+      },
+      "by_lang": {
+        "bn": {
+          "n": 101,
+          "macro_f1": 0.6438,
+          "against_f1": 0.6296
+        },
+        "hi": {
+          "n": 116,
+          "macro_f1": 0.8593,
+          "against_f1": 0.875
+        }
+      },
+      "by_script": {
+        "bengali": {
+          "n": 37,
+          "macro_f1": 0.6722,
+          "against_f1": 0.6667
+        },
+        "devanagari": {
+          "n": 36,
+          "macro_f1": 0.8808,
+          "against_f1": 0.9091
+        },
+        "latin": {
+          "n": 144,
+          "macro_f1": 0.7575,
+          "against_f1": 0.7436
+        }
+      },
+      "balanced_prior": {
+        "mean": 0.7576,
+        "p2.5": 0.6937,
+        "p97.5": 0.8148,
+        "draws": 1000,
+        "seed": 42,
+        "rows_per_class": 72,
+        "classes_missing": []
+      }
+    },
+    "test_noisy": {
+      "source": "data/processed/test_noisy.csv",
+      "n": 538,
+      "macro_f1": 0.5909,
+      "against_f1": 0.2424,
+      "accuracy": 0.7993,
+      "per_class": {
+        "Favour": {
+          "precision": 0.7928,
+          "recall": 0.5641,
+          "f1": 0.6592,
+          "support": 156
+        },
+        "Against": {
+          "precision": 0.3333,
+          "recall": 0.1905,
+          "f1": 0.2424,
+          "support": 21
+        },
+        "None": {
+          "precision": 0.8145,
+          "recall": 0.9363,
+          "f1": 0.8711,
+          "support": 361
+        }
+      },
+      "confusion_matrix": {
+        "rows_gold_cols_pred": [
+          "Favour",
+          "Against",
+          "None"
+        ],
+        "matrix": [
+          [
+            88,
+            5,
+            63
+          ],
+          [
+            3,
+            4,
+            14
+          ],
+          [
+            20,
+            3,
+            338
+          ]
+        ]
+      },
+      "ci95": {
+        "macro_f1": [
+          0.5182,
+          0.6592
+        ],
+        "against_f1": [
+          0.0588,
+          0.4211
+        ],
+        "n_resamples": 1000,
+        "seed": 42
+      },
+      "by_lang": {
+        "bn": {
+          "n": 211,
+          "macro_f1": 0.6422,
+          "against_f1": 0.3333
+        },
+        "hi": {
+          "n": 327,
+          "macro_f1": 0.5645,
+          "against_f1": 0.2222
+        }
+      },
+      "by_script": {
+        "bengali": {
+          "n": 75,
+          "macro_f1": 0.6621,
+          "against_f1": 0.4
+        },
+        "devanagari": {
+          "n": 67,
+          "macro_f1": 0.505,
+          "against_f1": 0.0
+        },
+        "latin": {
+          "n": 331,
+          "macro_f1": 0.559,
+          "against_f1": 0.2727
+        },
+        "mixed": {
+          "n": 65,
+          "macro_f1": 0.5427,
+          "against_f1": 0.0
+        }
+      },
+      "balanced_prior": {
+        "mean": 0.5239,
+        "p2.5": 0.4847,
+        "p97.5": 0.5673,
+        "draws": 1000,
+        "seed": 42,
+        "rows_per_class": 179,
+        "classes_missing": []
+      }
+    }
+  }
+}
