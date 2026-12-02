@@ -1,0 +1,174 @@
+{
+  "experiment_id": "launch_plan",
+  "script": "scripts/cv_plan.py",
+  "seed": null,
+  "timestamp": "2026-12-02T00:42:17+00:00",
+  "note": "all minutes are estimated, not measured",
+  "best_recipe": "<K>",
+  "best_recipe_source": "not known yet: run Stage A and aggregate first (placeholder <K>)",
+  "speeds_seconds_per_row": {
+    "mmbert": 0.01371,
+    "indicbertv2": 0.00857,
+    "xlmr_large": 0.02647,
+    "qlora_train": 0.38005,
+    "qlora_eval": 0.10489,
+    "qwen8b_0shot": 0.466,
+    "qwen8b_5shot": 0.7375,
+    "gemma12b_0shot": 3.6716,
+    "qlora_len_ratio_192_vs_160": 1.0427
+  },
+  "assumptions": {
+    "encoder_epochs_expected": 4,
+    "encoder_epochs_max": 5,
+    "qlora_epochs": 2,
+    "qlora_evaluations": 4,
+    "overhead_minutes": {
+      "encoder_command": 1.5,
+      "qlora_or_llm_command": 4.0,
+      "kernel": 5.0
+    },
+    "xlmr_large_vs_base_speed": 3.0
+  },
+  "order": [
+    "dataset",
+    "cv-a",
+    "cv-c",
+    "cv-b-r0",
+    "cv-b-<K>"
+  ],
+  "jobs": [
+    {
+      "name": "cv-a",
+      "push": "python scripts/kaggle_jobs.py push --name cv-a --folds 0 1 2 3 4 --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r0.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r1.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r2.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r3.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r4.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_mmbert_r5.yaml --fold {fold}\"",
+      "folds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "estimated_gpu_minutes": 227,
+      "estimated_gpu_minutes_worst": 268,
+      "note": "Stage A: mmBERT-base, recipes R0-R5, 5 folds each (30 runs), seed 42",
+      "per_recipe_minutes": {
+        "r0": [
+          20,
+          23
+        ],
+        "r1": [
+          26,
+          31
+        ],
+        "r2": [
+          22,
+          26
+        ],
+        "r3": [
+          71,
+          87
+        ],
+        "r4": [
+          33,
+          36
+        ],
+        "r5": [
+          50,
+          60
+        ]
+      },
+      "stage": "A"
+    },
+    {
+      "name": "cv-c",
+      "push": "python scripts/kaggle_jobs.py push --name cv-c --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_0shot.yaml --cv-folds data/splits/cv_folds.csv\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_qwen3_8b_5shot.yaml --cv-folds data/splits/cv_folds.csv\"",
+      "folds": null,
+      "estimated_gpu_minutes": 79,
+      "estimated_gpu_minutes_worst": null,
+      "note": "Stage C: prompted Qwen3-8B 0-shot and 5-shot over the whole pool (3287 comments)",
+      "stage": "C"
+    },
+    {
+      "name": "cv-b-r0",
+      "push": "python scripts/kaggle_jobs.py push --name cv-b-r0 --folds 0 1 2 3 4 --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.encoder --config configs/cv_qlora.yaml --fold {fold}\"",
+      "folds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "estimated_gpu_minutes": 215,
+      "estimated_gpu_minutes_worst": null,
+      "note": "Stage B: QLoRA Qwen3-4B, R0, max_length 192",
+      "stage": "B"
+    },
+    {
+      "name": "cv-b-<K>",
+      "push": "python scripts/kaggle_jobs.py push --name cv-b-<K> --folds 0 1 2 3 4 --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.encoder --config configs/cv_qlora.yaml --recipe-from configs/cv_mmbert_<K>.yaml --fold {fold}\"",
+      "folds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "estimated_gpu_minutes": 215,
+      "estimated_gpu_minutes_worst": null,
+      "note": "Stage B: QLoRA Qwen3-4B, best Stage-A recipe <K> (estimated with R0 rows until the recipe is known; see stage_b_minutes_per_recipe)",
+      "stage": "B"
+    }
+  ],
+  "stage_b_minutes_per_recipe": {
+    "r0": 215,
+    "r1": 310,
+    "r2": 253,
+    "r3": 935,
+    "r4": 575,
+    "r5": 636
+  },
+  "stage_b_three_fold_variant": {
+    "folds": [
+      0,
+      1,
+      2
+    ],
+    "estimated_gpu_minutes_by_recipe": {
+      "r0": 130,
+      "r1": 187,
+      "r2": 153,
+      "r3": 562,
+      "r4": 346,
+      "r5": 383
+    },
+    "how": "push the Stage B jobs with --folds 0 1 2 instead of 0 1 2 3 4; aggregate_cv compares runs on their common comments (3 of 5 folds) and then asks for 3 of 3 fold wins"
+  },
+  "optional_jobs": [
+    {
+      "name": "cv-a-opt",
+      "push": "python scripts/kaggle_jobs.py push --name cv-a-opt --folds 0 1 2 3 4 --cmd \"python -m terralens.models.encoder --config configs/cv_indicbertv2.yaml --recipe-from configs/cv_mmbert_<K>.yaml --fold {fold}\" --cmd \"python -m terralens.models.encoder --config configs/cv_xlmr_large.yaml --recipe-from configs/cv_mmbert_<K>.yaml --fold {fold}\"",
+      "folds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "estimated_gpu_minutes": 51,
+      "estimated_gpu_minutes_worst": null,
+      "note": "optional Stage A: IndicBERT v2 and XLM-R large with the best recipe (XLM-R large speed assumed)"
+    },
+    {
+      "name": "cv-c-gemma",
+      "push": "python scripts/kaggle_jobs.py push --name cv-c-gemma --pip \"transformers>=4.56\" \"peft>=0.13\" \"bitsandbytes>=0.45\" \"accelerate>=1.0\" \"emoji\" \"regex\" \"pyyaml\" \"ftfy\" --cmd \"python -m terralens.models.llm_prompt --config configs/cv_gemma3_12b_0shot.yaml --cv-folds data/splits/cv_folds.csv\"",
+      "folds": null,
+      "estimated_gpu_minutes": 210,
+      "estimated_gpu_minutes_worst": null,
+      "note": "optional Stage C: Gemma 3 12B 0-shot (slow)"
+    }
+  ],
+  "total_estimated_gpu_minutes": 736,
+  "qlora_mean_fold_rows": {
+    "r0": 2630,
+    "<K>": 2630
+  }
+}

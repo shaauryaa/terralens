@@ -60,6 +60,20 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | 5.6 | `python -m terralens.models.encoder --config configs/e2_*.yaml` (and `e3_*`, `e4_qlora`) | config, Source A splits, `extra_train` files (B/C/D) | E2/E3: fine-tunes an encoder on (claim, comment) pairs; E4: QLoRA classifier. Early stopping on val; logit offsets tuned on val; test with and without offsets; optional `--extra-eval` sets | `results/<exp_id>.json`, `results/predictions/<exp_id>_{val,test,...}.csv` |
 | 5.7 | `scripts/run_final.py` | candidate configs and their results | Picks the best config by val Macro F1, reruns it with the challenge and noisy test sets, with seeds 43 and 44, then runs E4 on the same training data | `results/final_selection.json`, `results/<best>_robust.json`, `_s43.json`, `_s44.json`, `results/e4_qlora.json` |
 
+## 5b. Cross-validation, selection and final fit (see docs/TRAINING.md)
+
+| Step | Script | Input | What it does | Output |
+|---|---|---|---|---|
+| 5b.1 | `scripts/make_cv_folds.py` | `source_a.csv`, train and val ids | 5 video-grouped folds of the train + val pool (StratifiedGroupKFold, label × language); first seed in 42–61 with both languages, ≥ 10 Against and a Bengali Against video per fold. Test is not in the pool. Run once. | `data/splits/cv_folds.csv`, `results/cv_folds.json` |
+| 5b.2 | `scripts/recipe_stats.py` | folds, `configs/cv_mmbert_r*.yaml`, B/C/D files | Builds each recipe's training data for every fold (leakage guards, then the recipe) and counts it | `results/cv/recipe_stats.json` |
+| 5b.3 | `scripts/token_lengths.py` | folds, Qwen3 tokenizer | Comment token lengths and truncation share per `max_length` | `results/token_lengths.json` |
+| 5b.4 | `python -m terralens.models.encoder --config configs/cv_*.yaml --fold K` | config, folds, extra data | Trains on the other folds (+ recipe data), early-stops on fold K, saves fold K's OOF probabilities; test never loaded | `results/cv/<exp_id>_fold<K>.json`, `results/predictions/cv/<exp_id>_fold<K>.csv` |
+| 5b.5 | `python -m terralens.models.llm_prompt --config configs/cv_*shot.yaml --cv-folds ...` | config, folds | Prompted LLM over the whole pool; few-shot examples from the training folds of each fold; one-hot OOF | same as 5b.4 |
+| 5b.6 | `scripts/aggregate_cv.py` | OOF files, fold JSONs | Pooled OOF metrics with video-bootstrap CIs, per fold / language / script, best epochs, loss gap, balanced-prior score, selection score; applies the selection rule | `results/cv/<exp_id>_summary.json`, `results/cv/selection_<group>.json`, `reports/cv_results.md` |
+| 5b.7 | `scripts/ensemble_cv.py` | OOF files of 2–3 runs | Mean and nested-CV-weighted ensembles, scored like any CV run | `results/cv/<name>_{mean,nested}_*` |
+| 5b.8 | `scripts/cv_plan.py` (or `kaggle_jobs.py plan`) | result JSONs with measured speeds, recipe stats | Kaggle push commands for Stage A, B, C in launch order with estimated GPU minutes | `results/cv/launch_plan.json` |
+| 5b.9 | `scripts/final_fit.py --mode test-check` / `--mode all` | chosen config, CV median best epoch | Fixed-epoch fit on train + val scored once on test / on all labelled comments, saved with its model card | `results/final_test_check.json` / `results/final_fit_<exp_id>.json`, `outputs/models/<exp_id>/` |
+
 ## 6. Analysis and reports
 
 | Step | Script | Input | What it does | Output |
@@ -87,7 +101,11 @@ repo root. `data/raw/`, `data/interim/`, `data/external/`, `data/processed/`, `d
 | `thresholds.py` | val logits | Tunes per-class logit offsets on val (grid −3..3, step 0.1, Favour fixed at 0) | offsets, predictions | 5.6 |
 | `reporting.py` | metrics, predictions | Writes `results/<exp_id>.json` with config, seed, environment and metrics; writes prediction CSVs | JSON, CSV | 5.1, 5.5, 5.6 |
 | `robustness.py` | result JSONs with extra-eval sets | `evaluate_robustness` (see 6.1) | robustness JSON | 6.1 |
-| `predict.py` | ids, labels | Writes an `id,label` prediction file | CSV | not used yet (for the final prediction file on the hidden test set) |
+| `predict.py` | `input.csv` (`Id,text`; CSV with comma / semicolon / tab, or `.xlsx`) and a model | `python -m terralens.predict`: predicts every row and writes and verifies `output_<group_id>.csv` (`Id,label`) | CSV | final prediction file |
+| `cv.py` | pool, folds, OOF predictions | Fold assignment, video bootstrap, balanced-prior Macro F1, selection score and rule, ensemble weights | folds, statistics | 5b.1, 5b.4–5b.7 |
+| `cv_summary.py` | OOF files, fold JSONs | CV summaries, paired comparisons, selection, the CV report | JSON, Markdown | 5b.6, 5b.7 |
+| `recipes.py` | B/C/D files, config | Extra-data lineage (`source_dataset`), leakage guards, recipe options (caps, label filter, exclusions, weights, two-stage) | training frames | 5b.2, 5b.4, 5b.9, 5.6 |
+| `dedup.py` | candidate and held-out texts | Near-duplicate matching (char 3–5-gram TF-IDF, cosine > 0.9) | matches | 4.10, recipes |
 | `models/llm_prompt.py` | config | E1 prompting (see 5.5) | results JSON, predictions | 5.5 |
 | `models/encoder.py` | config | E2–E4 training and evaluation (see 5.6) | results JSON, predictions | 5.6, 5.7 |
 

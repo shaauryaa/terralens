@@ -3,6 +3,7 @@
 Contents (paths inside the zip mirror the repo):
     data/processed/source_a.csv
     data/splits/{train,val,test}_ids.txt
+    data/splits/cv_folds.csv                                 if it exists (fold of every train + val comment; no text)
     data/processed/{translated,romanised,synthetic}.csv     if they exist (training-only data)
     data/challenge/*.csv                                     if they exist
     data/processed/test_noisy.csv                            if it exists
@@ -24,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ["data/processed/source_a.csv", "data/splits/train_ids.txt", "data/splits/val_ids.txt",
             "data/splits/test_ids.txt"]
-OPTIONAL_GLOBS = ["data/processed/translated.csv", "data/processed/romanised.csv", "data/processed/synthetic.csv",
+OPTIONAL_GLOBS = ["data/splits/cv_folds.csv", "data/processed/translated.csv", "data/processed/romanised.csv", "data/processed/synthetic.csv",
                   "data/processed/test_noisy.csv", "data/challenge/*.csv"]
 
 

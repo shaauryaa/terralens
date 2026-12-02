@@ -284,6 +284,12 @@ python scripts/make_report_figures.py      # progress-report figures
 python scripts/build_report.py             # reports/progress_report.pdf (2 A4 pages)
 ```
 
+### Final model: cross-validation, selection and final fit
+
+Model and data-recipe selection for the final model uses 5-fold video-grouped cross-validation on train + val; the
+test split is scored once, for the chosen configuration. Commands, launch order and estimated GPU time per job:
+[docs/TRAINING.md](docs/TRAINING.md). CV results: `reports/cv_results.md` (generated from `results/cv/`).
+
 ## Predict on a new file
 
 `input.csv` needs the columns `Id` and `text`. The command writes `output_11.csv` (`Id,label`, same rows in the same
@@ -314,9 +320,10 @@ terralens/
 ├── data/
 │   ├── raw/ interim/ external/ processed/   not committed (comment text, labels, generated data)
 │   ├── release/           public release: comment and video IDs with splits and labels (no text)
-│   ├── splits/            fixed train/val/test id lists
+│   ├── splits/            fixed train/val/test id lists and cv_folds.csv (5 video-grouped CV folds of train + val)
 │   └── challenge/         challenge set, not committed
 ├── docs/CODE_FLOW.md      every script and module: input -> what it does -> output
+├── docs/TRAINING.md       cross-validation, selection, test check and final fit (commands and GPU time)
 ├── legacy/                early TF-IDF baseline code, kept for reference only (not in results)
 ├── notebooks/             01 dataset stats, 02 GPU training (Colab), 03 error analysis
 ├── reports/               results.md, dataset_stats.md, progress_report.md, figures/
