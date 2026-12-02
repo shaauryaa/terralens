@@ -3,8 +3,8 @@ The QLoRA model of the fixed split made 68 errors on the 522 validation comments
 a category by hand from English glosses. The most common confusion is None read as Favour (20 of 40), followed by
 Favour read as None (7). The leading causes are blame, politics or conspiracy without a view on seriousness (6),
 topic but not target, such as pollution, population or trees (5), generic agreement or praise (5), comments that
-need the video for context (4), sarcasm (4) and implicit stance (4). Two of the 40 look like label noise.
-Three examples (original romanised Hindi, then English gloss, then gold and predicted label):
+need the video for context (4), sarcasm (4) and implicit stance (4); two look like label noise. Examples
+(romanised Hindi, English gloss, gold and predicted label):
 
 \begin{itemize}
 \item ``Nahi nahi ji, doodh ke naam par ZEHER becha jaa raha hai.'' \gloss{No, no: poison is being sold in the
@@ -15,5 +15,5 @@ will happen.} Gold Favour, predicted None (implicit stance).
 a handful of rich people.} Gold None, predicted Favour (blame or conspiracy).
 \end{itemize}
 
-The pattern is that the model treats environmental vocabulary as a sign of concern. Rules 1 and 5 of the
-guideline (target, not topic; blame alone is None) are exactly the distinctions it misses most.
+The model treats environmental vocabulary as a sign of concern: guideline rules 1 and 5 (target, not topic;
+blame alone is None) are the distinctions it misses most.

@@ -1,7 +1,5 @@
 \section{Related Work}
-This section covers stance detection and climate stance resources, multilingual and Indic encoders, LLMs with
-parameter-efficient fine-tuning, and cross-lingual transfer by translation. Table~\ref{tab:related} compares the
-closest studies; performance figures are quoted only where they were checked on the paper's own page.
+Table~\ref{tab:related} compares the closest studies (figures quoted only where checked on the paper's page).
 
 \textbf{Stance detection.} SemEval-2016 Task~6~\cite{mohammad2016semeval} defined target-specific stance on tweets
 and evaluated it with Macro-averaged F1; K\"u\c{c}\"uk and Can~\cite{kucuk2020stance} survey the field.
@@ -39,7 +37,7 @@ Luo et al.~\cite{luo2020gwsd} & 2020 & Stance in media on global warming (GWSD) 
 Vaid et al.~\cite{vaid2022climatestance} & 2022 & ClimateStance, ClimateReddit & English tweets, Reddit & -- & Hindi/Bengali; gold set checks LLM labels \\
 Shiwakoti et al.~\cite{shiwakoti2024climaconvo} & 2024 & ClimaConvo: stance, hate, humour & 15,309 English tweets & -- & Romanised and code-mixed Indic text \\
 Cruickshank and Ng~\cite{cruickshank2023prompting} & 2023 & Prompting and fine-tuning open LLMs for stance & 6 English Twitter sets & -- & Prompted LLMs as CV baselines; QLoRA classifier \\
-\textbf{TerraLens} & 2026 & Video-grouped CV, translation recipes, prior-robust selection & 3,825 Hindi/Bengali YouTube comments & \pending{} & -- \\
+\textbf{TerraLens} & 2026 & Video-grouped CV, translation recipes, prior-robust selection & 3,825 Hindi/Bengali YouTube comments & CV Macro F1 0.716; test 0.563 (hosted) & -- \\
 \bottomrule
 \end{tabularx}
 \end{table*}

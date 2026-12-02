@@ -5,7 +5,9 @@ The block sits between the markers ``<!-- results:start -->`` and ``<!-- results
        Against F1, balanced-prior Macro F1, selection score and Macro F1 per language, from
        results/cv/<exp_id>_summary.json; the chosen system from results/cv/selection_final.json (else
        selection_stage_a.json). Planned systems without a summary file are shown as "pending".
-    2. Test check of the selected system (results/final_test_check.json), scored once; "pending" until it exists.
+    2. Test check (results/final_test_check.json), scored once; "pending" until it exists. If the test-checked
+       system is not the CV-selected one, the block says so. The hybrid LLM-vote row comes from
+       results/hybrid_test_check.json, with its annotator-overlap caveat.
     3. The earlier fixed-split comparison (results/e0_* to e4_*.json): validation and test Macro F1.
     4. Delivery checks (results/delivery_check_*.json from scripts/check_delivery.py): Id preservation on the
        adversarial 1,000-row mock file (objective O6) and LOCAL CPU timings of the command line and the web app's
@@ -35,8 +37,14 @@ PLANNED_CV = [
     ("cv_mmbert_r3", "mmBERT base, R3: + all extra data, loss weight 0.3"),
     ("cv_mmbert_r4", "mmBERT base, R4: 1 epoch on extra data, then YouTube only"),
     ("cv_mmbert_r5", "mmBERT base, R5: + all extra data except Kaggle \"Anti\" tweets"),
-    ("cv_qlora_r0", "QLoRA Qwen3-4B, R0"),
+    ("cv_mmbert_r5_distill", "mmBERT base, R5 + label-level distillation from Qwen3-8B 5-shot (alpha 0.5)"),
+    ("cv_qwen3_8b_0shot", "Qwen3-8B 4-bit, zero-shot prompt (no training)"),
     ("cv_qwen3_8b_5shot", "Qwen3-8B 4-bit, 5-shot prompt (no training)"),
+    ("cv_qlora_r5", "QLoRA Qwen3-4B, R5"),
+    ("ens_mmbert_qlora_nested", "mmBERT R5 + QLoRA R5, probability average, weights chosen on the other folds"),
+    ("ens3_nested", "mmBERT R5 + QLoRA R5 + Qwen3-8B 5-shot, weights chosen on the other folds"),
+    ("ens_mmbert_qlora_mean", "mmBERT R5 + QLoRA R5, equal weights (not a selection candidate)"),
+    ("ens3_mean", "mmBERT R5 + QLoRA R5 + Qwen3-8B 5-shot, equal weights (not a selection candidate)"),
 ]
 FIXED_SPLIT = [
     ("e0_majority", "E0", "Majority class (floor)"),
@@ -76,6 +84,13 @@ def lang(m: dict, k: str):
     return ((m.get("by_lang") or {}).get(k) or {}).get("macro_f1")
 
 
+def folds(s: dict) -> str:
+    f = sorted(s.get("folds_present") or [])
+    if not f:
+        return PENDING
+    return f"{f[0]}-{f[-1]}" if f == list(range(f[0], f[-1] + 1)) and len(f) > 1 else ",".join(map(str, f))
+
+
 def cv_rows(results: Path) -> tuple[list[list[str]], str | None]:
     cv = results / "cv"
     planned = dict(PLANNED_CV)
@@ -90,26 +105,44 @@ def cv_rows(results: Path) -> tuple[list[list[str]], str | None]:
             s = None
         name = planned.get(e) or (s or {}).get("model_name") or e
         if s is None:
-            rows.append([f"`{e}`", name] + [PENDING] * 6)
+            rows.append([f"`{e}`", name] + [PENDING] * 7)
             continue
         p = s["pooled"]
         ci = (p.get("ci95_video") or {}).get("macro_f1")
         mark = " (selected)" if e == chosen else ""
         rows.append([f"`{e}`{mark}", name, with_ci(p["macro_f1"], ci), f3(p.get("against_f1")),
                      f3((s.get("balanced_prior") or {}).get("mean")), f3(s.get("selection_score")),
-                     f3(lang(p, "hi")), f3(lang(p, "bn"))])
+                     f3(lang(p, "hi")), f3(lang(p, "bn")), folds(s)])
     return rows, chosen
+
+
+def tested_system(results: Path) -> str | None:
+    d = read(results / "final_test_check.json") or {}
+    return (d.get("config") or {}).get("exp_id") or d.get("exp_id_base")
 
 
 def test_rows(results: Path) -> list[list[str]]:
     d = read(results / "final_test_check.json")
     m = (d or {}).get("test")
     if not m:
-        return [["selected system", PENDING, PENDING, PENDING, PENDING, PENDING]]
+        return [["selected system", PENDING, PENDING, PENDING, PENDING, PENDING, PENDING]]
     ci = m.get("ci95") or {}
-    name = (d.get("config") or {}).get("exp_id") or d.get("experiment_id", "selected system")
-    return [[f"`{name}`", with_ci(m["macro_f1"], ci.get("macro_f1")), with_ci(m.get("against_f1"), ci.get("against_f1")),
-             f3(m.get("accuracy")), f3(lang(m, "hi")), f3(lang(m, "bn"))]]
+    name = tested_system(results) or d.get("experiment_id", "selected system")
+    rows = [[f"`{name}`", with_ci(m["macro_f1"], ci.get("macro_f1")), with_ci(m.get("against_f1"), ci.get("against_f1")),
+             f3(m.get("accuracy")), f3(lang(m, "hi")), f3(lang(m, "bn")),
+             f3((m.get("balanced_prior") or {}).get("mean"))]]
+    h = read(results / "hybrid_test_check.json") or {}
+    for v in (h.get("variants") or {}).values():
+        hm = v.get("hybrid") or {}
+        if "macro_f1" not in hm:
+            continue
+        hci = hm.get("bootstrap_ci") or {}
+        by = (hm.get("by_group") or {}).get("macro_f1") or {}
+        rows.append([f"`{h.get('local_model', name)}` + {v.get('model', 'LLM')} vote (0.7 / 0.3) *",
+                     with_ci(hm["macro_f1"], hci.get("macro_f1")), with_ci(hm.get("against_f1"), hci.get("against_f1")),
+                     f3(hm.get("accuracy")), f3(by.get("hi")), f3(by.get("bn")),
+                     f3((hm.get("balanced_prior") or {}).get("mean"))])
+    return rows
 
 
 def fixed_rows(results: Path) -> list[list[str]]:
@@ -153,11 +186,23 @@ def build_block(results: Path = RESULTS, limit: int | None = None) -> str:
              "1,000 video-bootstrap draws). Selection score = mean of pooled and balanced-prior Macro F1. Full report: "
              "[reports/cv_results.md](reports/cv_results.md).", ""]
     lines += table(["System", "Model and data recipe", "Macro F1 [95% CI]", "Against F1", "Balanced-prior Macro F1",
-                    "Selection score", "Hindi Macro F1", "Bengali Macro F1"], cv, 2)
-    lines += ["", f"Selected system: {f'`{chosen}`' if chosen else PENDING}.", "",
-              "**Test check** of the selected system (the untouched test split: 538 comments, 10 videos; scored once):", ""]
+                    "Selection score", "Hindi Macro F1", "Bengali Macro F1", "Folds"], cv, 2)
+    lines += ["", f"Selected system: {f'`{chosen}`' if chosen else PENDING}.", ""]
+    tested = tested_system(results)
+    if tested and chosen and tested != chosen:
+        lines += [f"**Test check** (the untouched test split: 538 comments, 10 videos; scored once per final "
+                  f"configuration) of `{tested}`, trained on train + val. The CV-selected system `{chosen}` has no "
+                  f"test check.", ""]
+    else:
+        lines += ["**Test check** of the selected system (the untouched test split: 538 comments, 10 videos; "
+                  "scored once):", ""]
+    trows = test_rows(results)
     lines += table(["System", "Macro F1 [95% CI]", "Against F1 [95% CI]", "Accuracy", "Hindi Macro F1",
-                    "Bengali Macro F1"], test_rows(results), 1)
+                    "Bengali Macro F1", "Balanced-prior Macro F1"], trows, 1)
+    if len(trows) > 1:
+        lines += ["", "\\* Optimistic: the voting LLM (gemini-3.5-flash-lite) was also one of the two annotators that "
+                  "produced the gold labels, so this row is not a clean held-out estimate "
+                  "(`results/hybrid_test_check.json`). The 0.7 / 0.3 rule was fixed before the check, not tuned."]
     lines += ["", "**Earlier fixed-split comparison** (train / val / test split; models chosen on validation; full "
               "tables in [reports/results.md](reports/results.md)):", ""]
     lines += table(["Exp", "System", "Val Macro F1", "Test Macro F1 [95% CI]", "Test Against F1"], fixed_rows(results), 2)

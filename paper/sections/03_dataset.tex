@@ -39,10 +39,8 @@ baseline.
 
 \textbf{Human calibration.} Against 303 English ClimateStance Reddit comments on which both human annotators of
 \cite{vaid2022climatestance} agree, the annotators reached Macro F1 0.637 (Claude Sonnet), 0.641 (Gemini) and
-0.608 (gpt-oss-120b), and Cohen's $\kappa$ of 0.501, 0.483 and 0.455. ClimateStance labels opposition to climate
-policy as Against, which the TerraLens guideline labels None, so these scores understate agreement with the
-guideline. A native-speaker check of the Hindi and Bengali labels is not measured yet; a blind 100-item
-calibration sheet has been prepared for it.
+0.608 (gpt-oss-120b); ClimateStance labels opposition to climate policy as Against (None in this guideline), so
+these scores understate agreement. A native-speaker check of the Hindi and Bengali labels is not measured yet.
 
 \subsection{Statistics}
 Table~\ref{tab:stats} summarises Source A. Comments are short (median 14 whitespace tokens in Hindi, 9 in
@@ -82,17 +80,19 @@ Table~\ref{tab:external} lists every external dataset. None is used for validati
 \caption{External data (training only)}
 \label{tab:external}
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}Y r r Y@{}}
+\begin{tabularx}{\columnwidth}{@{}l r r Y@{}}
 \toprule
-Source & Rows avail. & Translated & Use \\
+Source & Avail. & Transl. & Use \\
 \midrule
-Kaggle Twitter Climate Sentiment (E.~Qian) & 38,488 & 5,673 & B (Against excluded in R5) \\
+Kaggle climate tweets$^a$ & 38,488 & 5,673 & B (no Against in R5) \\
 GWSD~\cite{luo2020gwsd} & 2,050 & 1,993 & B \\
-ClimateReddit pseudo-labels~\cite{vaid2022climatestance} & 6,208 & 173 & B \\
-SemEval-2016 climate~\cite{mohammad2016semeval} & 564 & 78 & B \\
-ClimateStance gold~\cite{vaid2022climatestance} & 303 & 74 & LLM label check; B \\
+ClimateReddit$^b$~\cite{vaid2022climatestance} & 6,208 & 173 & B \\
+SemEval-2016~\cite{mohammad2016semeval} & 564 & 78 & B \\
+ClimateStance~\cite{vaid2022climatestance} & 303 & 74 & LLM label check; B \\
 IndicTrans2~\cite{gala2023indictrans2} & -- & -- & translation model \\
 Gemini (generative) & -- & -- & D, challenge set \\
+\midrule
+\multicolumn{4}{@{}l@{}}{$^a$ Twitter Climate Change Sentiment (E.~Qian). $^b$ pseudo-labels.} \\
 \bottomrule
 \end{tabularx}
 \end{table}

@@ -1,14 +1,14 @@
 \section{Deployment}
-The selected model is served by a web application with a REST API (FastAPI, packaged as a Docker container for
-a free CPU host). The page classifies a single comment, shows the three class probabilities and highlights
-influential words, and accepts an \texttt{input.csv} or Excel file and returns \texttt{output\_11.csv}. The same
-code runs from the command line:
+The hosted model is mmBERT R5 (seed 42) fitted on all 3,825 labelled comments plus the R5 extra data, not the
+CV-selected ensemble: Qwen3-4B on a free 2-vCPU host is estimated (not measured) at about 141 minutes per 1,000
+comments, far over objective O7. A FastAPI web application in a Docker container serves it: the page classifies
+one comment (class probabilities, influential words) or turns an \texttt{input.csv} or Excel file into
+\texttt{output\_11.csv}. With an LLM API key configured, file jobs add an LLM vote by the fixed 0.7/0.3 rule; rows
+the LLM does not answer keep the model's label. The same code runs as
 \texttt{python -m terralens.predict -{}-input input.csv -{}-model <dir> -{}-group-id 11}.
-Because the hidden-set file is scored by Id, the predictor reads Ids as strings and writes them back unchanged,
-in input order, with duplicates kept and empty comments predicted as None; it re-reads the written file and
-deletes it if the row count, the Id sequence, the header or any label fails a check. Every model folder carries a
-model card that records the text transform version, which prediction checks before loading. On the adversarial 1,000-row mock file
-(odd and duplicated Ids, empty comments), the command line and the web-app upload both returned all 1,000 Ids
-exactly and in order, and the two output files were byte-identical (O6; checked with the safety-net model, to be
-rechecked with the final model). On a laptop CPU with the model already loaded, the upload path took 63\,s for
-1,000 comments; this is a local proxy only, and the hosted timing (O7) is not measured yet.
+The predictor reads Ids as strings and writes them back unchanged, in input order, with duplicates kept and empty
+comments predicted as None; it re-reads the written file and deletes it if the row count, Id sequence, header or
+any label fails a check. A model card records the text transform version, checked before loading. On an
+adversarial 1,000-row mock file (odd and duplicated Ids, empty comments), the command line and the web upload both
+returned all 1,000 Ids exactly and in order, with identical files (O6). On a laptop CPU limited to 2 threads they
+took 181\,s and 182\,s; the hosted timing (O7) is not measured yet.

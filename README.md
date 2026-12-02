@@ -20,24 +20,33 @@ selected system. Every number in this README comes from a file in `results/`.
 
 **Cross-validation** (5 video-grouped folds of train + val; pooled out-of-fold predictions; 95% CI from 1,000 video-bootstrap draws). Selection score = mean of pooled and balanced-prior Macro F1. Full report: [reports/cv_results.md](reports/cv_results.md).
 
-| System | Model and data recipe | Macro F1 [95% CI] | Against F1 | Balanced-prior Macro F1 | Selection score | Hindi Macro F1 | Bengali Macro F1 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `cv_mmbert_r0` | mmBERT base, R0: YouTube comments only | 0.601 [0.558, 0.637] | 0.263 | 0.553 | 0.577 | 0.604 | 0.563 |
-| `cv_mmbert_r1` | mmBERT base, R1: + up to 1,500 extra rows (25/10/65 class mix) | 0.588 [0.536, 0.635] | 0.297 | 0.633 | 0.610 | 0.581 | 0.582 |
-| `cv_mmbert_r2` | mmBERT base, R2: + up to 600 extra Against rows | 0.600 [0.549, 0.643] | 0.241 | 0.578 | 0.589 | 0.595 | 0.576 |
-| `cv_mmbert_r3` | mmBERT base, R3: + all extra data, loss weight 0.3 | 0.611 [0.570, 0.649] | 0.281 | 0.611 | 0.611 | 0.633 | 0.562 |
-| `cv_mmbert_r4` | mmBERT base, R4: 1 epoch on extra data, then YouTube only | 0.644 [0.590, 0.687] | 0.400 | 0.634 | 0.639 | 0.647 | 0.611 |
-| `cv_mmbert_r5` (selected) | mmBERT base, R5: + all extra data except Kaggle "Anti" tweets | 0.637 [0.582, 0.682] | 0.373 | 0.648 | 0.642 | 0.642 | 0.608 |
-| `cv_qlora_r0` | QLoRA Qwen3-4B, R0 | pending | pending | pending | pending | pending | pending |
-| `cv_qwen3_8b_5shot` | Qwen3-8B 4-bit, 5-shot prompt (no training) | pending | pending | pending | pending | pending | pending |
+| System | Model and data recipe | Macro F1 [95% CI] | Against F1 | Balanced-prior Macro F1 | Selection score | Hindi Macro F1 | Bengali Macro F1 | Folds |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cv_mmbert_r0` | mmBERT base, R0: YouTube comments only | 0.601 [0.558, 0.637] | 0.263 | 0.553 | 0.577 | 0.604 | 0.563 | 0-4 |
+| `cv_mmbert_r1` | mmBERT base, R1: + up to 1,500 extra rows (25/10/65 class mix) | 0.588 [0.536, 0.635] | 0.297 | 0.633 | 0.610 | 0.581 | 0.582 | 0-4 |
+| `cv_mmbert_r2` | mmBERT base, R2: + up to 600 extra Against rows | 0.600 [0.549, 0.643] | 0.241 | 0.578 | 0.589 | 0.595 | 0.576 | 0-4 |
+| `cv_mmbert_r3` | mmBERT base, R3: + all extra data, loss weight 0.3 | 0.611 [0.570, 0.649] | 0.281 | 0.611 | 0.611 | 0.633 | 0.562 | 0-4 |
+| `cv_mmbert_r4` | mmBERT base, R4: 1 epoch on extra data, then YouTube only | 0.644 [0.590, 0.687] | 0.400 | 0.634 | 0.639 | 0.647 | 0.611 | 0-4 |
+| `cv_mmbert_r5` | mmBERT base, R5: + all extra data except Kaggle "Anti" tweets | 0.637 [0.582, 0.682] | 0.373 | 0.648 | 0.642 | 0.642 | 0.608 | 0-4 |
+| `cv_mmbert_r5_distill` | mmBERT base, R5 + label-level distillation from Qwen3-8B 5-shot (alpha 0.5) | 0.630 [0.582, 0.669] | 0.342 | 0.654 | 0.642 | 0.638 | 0.600 | 0-4 |
+| `cv_qwen3_8b_0shot` | Qwen3-8B 4-bit, zero-shot prompt (no training) | 0.570 [0.532, 0.604] | 0.216 | 0.476 | 0.523 | 0.562 | 0.570 | 0-4 |
+| `cv_qwen3_8b_5shot` | Qwen3-8B 4-bit, 5-shot prompt (no training) | 0.640 [0.608, 0.670] | 0.323 | 0.650 | 0.645 | 0.639 | 0.634 | 0-4 |
+| `cv_qlora_r5` | QLoRA Qwen3-4B, R5 | 0.702 [0.646, 0.752] | 0.467 | 0.700 | 0.701 | 0.699 | 0.693 | 0-2 |
+| `ens_mmbert_qlora_nested` (selected) | mmBERT R5 + QLoRA R5, probability average, weights chosen on the other folds | 0.716 [0.653, 0.766] | 0.495 | 0.700 | 0.708 | 0.723 | 0.692 | 0-2 |
+| `ens3_nested` | mmBERT R5 + QLoRA R5 + Qwen3-8B 5-shot, weights chosen on the other folds | 0.708 [0.650, 0.753] | 0.460 | 0.693 | 0.701 | 0.711 | 0.695 | 0-2 |
+| `ens_mmbert_qlora_mean` | mmBERT R5 + QLoRA R5, equal weights (not a selection candidate) | 0.722 [0.664, 0.769] | 0.533 | 0.720 | 0.721 | 0.730 | 0.695 | 0-2 |
+| `ens3_mean` | mmBERT R5 + QLoRA R5 + Qwen3-8B 5-shot, equal weights (not a selection candidate) | 0.711 [0.660, 0.752] | 0.460 | 0.691 | 0.701 | 0.709 | 0.704 | 0-2 |
 
-Selected system: `cv_mmbert_r5`.
+Selected system: `ens_mmbert_qlora_nested`.
 
-**Test check** of the selected system (the untouched test split: 538 comments, 10 videos; scored once):
+**Test check** (the untouched test split: 538 comments, 10 videos; scored once per final configuration) of `cv_mmbert_r5`, trained on train + val. The CV-selected system `ens_mmbert_qlora_nested` has no test check.
 
-| System | Macro F1 [95% CI] | Against F1 [95% CI] | Accuracy | Hindi Macro F1 | Bengali Macro F1 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| selected system | pending | pending | pending | pending | pending |
+| System | Macro F1 [95% CI] | Against F1 [95% CI] | Accuracy | Hindi Macro F1 | Bengali Macro F1 | Balanced-prior Macro F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cv_mmbert_r5` | 0.563 [0.504, 0.624] | 0.138 [0.000, 0.296] | 0.801 | 0.542 | 0.557 | 0.478 |
+| `cv_mmbert_r5` + gemini-3.5-flash-lite vote (0.7 / 0.3) * | 0.637 [0.558, 0.713] | 0.276 [0.069, 0.483] | 0.838 | 0.583 | 0.790 | 0.555 |
+
+\* Optimistic: the voting LLM (gemini-3.5-flash-lite) was also one of the two annotators that produced the gold labels, so this row is not a clean held-out estimate (`results/hybrid_test_check.json`). The 0.7 / 0.3 rule was fixed before the check, not tuned.
 
 **Earlier fixed-split comparison** (train / val / test split; models chosen on validation; full tables in [reports/results.md](reports/results.md)):
 
@@ -62,12 +71,23 @@ Selected system: `cv_mmbert_r5`.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `outputs/models/cv_mmbert_r0_safetynet` | 8 | 1000 | 100.0% (yes) | yes | 62.4 s | 63.2 s | not measured yet |
 | `outputs/models/cv_mmbert_r0_safetynet` | 2 | 1000 | 100.0% (yes) | yes | 151.6 s | 147.5 s | not measured yet |
+| `outputs/models/cv_mmbert_r5` | 2 | 1000 | 100.0% (yes) | yes | 181.4 s | 182.3 s | not measured yet |
 
 <!-- results:end -->
 
+**Reading the results.** The selection rule picks the mmBERT R5 + QLoRA Qwen3-4B ensemble
+(`results/cv/selection_final.json`: selection score +0.043 over mmBERT R5 on the 2,032 comments of folds 0-2, paired
+95% CI [0.004, 0.084]). QLoRA was run on folds 0-2 only (GPU budget), so its rows and the ensembles cover 2,032 of the
+3,287 pool comments. The ensemble is **not** the hosted system: Qwen3-4B on the free 2-vCPU Space is estimated at
+about 141 minutes per 1,000 comments (`results/qlora_cpu_estimate.json`, an estimate, not a measurement), far over
+the 10-minute objective. The hosted system is mmBERT R5 (seed 42, trained on all labelled comments) with an optional
+LLM vote. Its test check (trained on train + val, test scored once) is lower than its CV score, mostly on Against
+(2 of 21 test Against comments found). Label-level distillation from Qwen3-8B did not beat mmBERT R5 (it wins only
+fold 3 of 5) and is reported as a negative result.
+
 ## 2. Hosted demo
 
-Web app and API (Hugging Face Docker Space): **URL pending** (the final model is still training). The page
+Web app and API (Hugging Face Docker Space): **URL pending** (the Space is not uploaded yet). The page
 classifies one comment (label, probabilities, influential words) or predicts a whole `input.csv` and returns
 `output_11.csv`, using the same code as the command below. The API is documented at `/docs` on the Space; build and
 deployment steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -113,7 +133,7 @@ Full documentation: [data/DATASHEET.md](data/DATASHEET.md). Labels without comme
   duplicates (0 dropped), and enter training only through the data recipes R1 to R5, which cross-validation compares
   with the YouTube-only control R0. Sources, licences and label mappings: [data/DATASHEET.md](data/DATASHEET.md).
   Measured effect (Stage A, mmBERT-base, pooled out-of-fold): the extra data (Source B together with romanised and
-  synthetic rows) raised the selection score from 0.577 (R0) to 0.642 (R5, selected), Macro F1 from 0.601 to 0.637
+  synthetic rows) raised the selection score from 0.577 (R0) to 0.642 (R5, selected in Stage A), Macro F1 from 0.601 to 0.637
   and Against F1 from 0.263 to 0.373. These gains are fold-count based (R1 beat R0 and R5 beat R1 in 4 of 5
   folds); the paired video-bootstrap 95% CIs of the selection score do not exclude 0, and the effect of Source B alone is not separated from C and D
   ([reports/cv_results.md](reports/cv_results.md), `results/cv/selection_stage_a.json`).

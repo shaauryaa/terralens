@@ -48,6 +48,30 @@ def test_numbers_come_from_files(tmp_path):
     assert "| `cv_mmbert_r1` | 0.620 | 0.300 | 0.800 | pending | pending |" in block
 
 
+def test_tested_system_differs_from_selected_and_hybrid_row(tmp_path):
+    pooled = {"macro_f1": 0.7, "against_f1": 0.5, "by_lang": {}}
+    _write(tmp_path / "cv" / "ens_x_nested_summary.json",
+           {"pooled": pooled, "balanced_prior": {"mean": 0.7}, "selection_score": 0.7, "folds_present": [0, 1, 2]})
+    _write(tmp_path / "cv" / "selection_final.json", {"chosen": "ens_x_nested"})
+    _write(tmp_path / "final_test_check.json", {"exp_id_base": "cv_mmbert_r5", "config": {},
+                                                "test": {"macro_f1": 0.56, "against_f1": 0.14, "accuracy": 0.8,
+                                                         "balanced_prior": {"mean": 0.48}}})
+    _write(tmp_path / "hybrid_test_check.json",
+           {"local_model": "cv_mmbert_r5",
+            "variants": {"g": {"model": "llm-x", "hybrid": {
+                "macro_f1": 0.64, "against_f1": 0.28, "accuracy": 0.84,
+                "by_group": {"macro_f1": {"hi": 0.58, "bn": 0.79}}, "balanced_prior": {"mean": 0.55},
+                "bootstrap_ci": {"macro_f1": [0.56, 0.71], "against_f1": [0.07, 0.48]}}}}})
+    block = mrt.build_block(tmp_path)
+    assert "| `ens_x_nested` (selected) | ens_x_nested | 0.700 |" in block
+    assert "| 0-2 |" in block
+    assert "The CV-selected system `ens_x_nested` has no test check." in block
+    assert "| `cv_mmbert_r5` | 0.560 | 0.140 | 0.800 | pending | pending | 0.480 |" in block
+    assert ("| `cv_mmbert_r5` + llm-x vote (0.7 / 0.3) * | 0.640 [0.560, 0.710] | 0.280 [0.070, 0.480] | 0.840 | "
+            "0.580 | 0.790 | 0.550 |") in block
+    assert "Optimistic" in block
+
+
 def test_replace_block_keeps_surroundings():
     text = f"intro\n{mrt.START}\nold\n{mrt.END}\noutro\n"
     assert mrt.replace_block(text, f"{mrt.START}new{mrt.END}") == f"intro\n{mrt.START}new{mrt.END}\noutro\n"

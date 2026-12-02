@@ -36,7 +36,7 @@ video-grouped cross-validation (CV), rather than on one small validation split.
 \item \textbf{Prior-robust model selection and an Id-safe predictor}: candidates are ranked by the mean of
 observed-mix and balanced-prior Macro F1, because the class mix of the hidden evaluation set is unknown; no
 decision thresholds are tuned, because tuned logit offsets lowered test Macro F1 in 9 of 13 earlier runs; and
-the test split is scored once for the selected system.
+the test split is scored once, for the hosted system.
 \end{enumerate}
 
 Table~\ref{tab:objectives} lists objectives with numeric targets that were fixed before the CV and test-check
@@ -52,12 +52,14 @@ results were known (\texttt{docs/OBJECTIVES.md}); each is reported as met, not m
 \# & Target & Measured & Status \\
 \midrule
 O1 & LLM annotator $\kappa \ge 0.60$ & 0.717 & met \\
-O2 & Pooled OOF Macro F1 $\ge 0.65$ & \pending{} & \pending{} \\
-O3 & Pooled OOF Against F1 $\ge 0.45$ & \pending{} & \pending{} \\
-O4 & Balanced-prior F1 $\ge$ observed $-0.05$ & \pending{} & \pending{} \\
-O5 & Noisy-copy Macro F1 drop $\le 0.02$ & \pending{} & \pending{} \\
-O6 & 100\% Ids kept in order (1,000-row mock) & 100\% (Sec.~VII) & met \\
-O7 & Hosted app: 1,000 comments $\le$ 10 min & 63\,s, local CPU only & not measured yet \\
+O2 & Pooled OOF Macro F1 $\ge 0.65$ & 0.716$^a$ (0.637$^b$) & met$^a$ \\
+O3 & Pooled OOF Against F1 $\ge 0.45$ & 0.495$^a$ (0.373$^b$) & met$^a$ \\
+O4 & Balanced-prior F1 $\ge$ observed $-0.05$ & 0.700 vs 0.716$^a$ & met$^a$ \\
+O5 & Noisy-copy Macro F1 drop $\le 0.02$ & no drop$^b$ & met$^b$ \\
+O6 & 100\% Ids kept in order (1,000-row mock) & 100\%$^b$ & met \\
+O7 & Hosted app: 1,000 comments $\le$ 10 min & 182\,s$^b$, local 2-thread CPU & not measured yet \\
+\midrule
+\multicolumn{4}{@{}l@{}}{$^a$ CV-selected mmBERT + QLoRA ensemble (folds 0--2). $^b$ hosted mmBERT R5.} \\
 \bottomrule
 \end{tabularx}
 \end{table}

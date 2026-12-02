@@ -1,6 +1,4 @@
 \section{Methodology}
-This section describes preprocessing, the three model families, the data recipes, the cross-validation design
-and the rule that selects the final system. Fig.~\ref{fig:architecture} shows the full pipeline.
 
 \begin{figure*}[t]
 \centering
@@ -11,7 +9,7 @@ to the output file. Bottom: annotation and training sub-systems. The legend maps
 \label{fig:architecture}
 \end{figure*}
 
-\textbf{Preprocessing.} One function is used in training and prediction: Unicode NFC normalisation, removal of
+\textbf{Preprocessing.} Fig.~\ref{fig:architecture} shows the pipeline. One function is used in training and prediction: Unicode NFC normalisation, removal of
 HTML, URLs and @mentions, emoji converted to text, and elongated characters shortened. The comment is paired with
 the claim as a second segment so that the model reads the target explicitly.
 
@@ -46,6 +44,6 @@ paired video-bootstrap 95\% CI excludes 0 or it wins in at least 4 of 5 folds; c
 cheapest, so ties keep the simpler model.
 
 \textbf{No threshold tuning; test used once.} In the earlier fixed-split experiments, per-class logit offsets
-tuned on validation lowered test Macro F1 in 9 of 13 runs, so the final system uses none. The selected
-configuration is trained on train and validation and scored once on the test split; the deployed model is then
-retrained on all 3,825 labelled comments with the same number of epochs.
+tuned on validation lowered test Macro F1 in 9 of 13 runs, so no system uses them. The hosted configuration
+is trained on train and validation and scored once on the test split, then retrained on all 3,825 labelled
+comments with the same number of epochs.

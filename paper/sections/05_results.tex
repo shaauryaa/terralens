@@ -1,15 +1,10 @@
 \section{Experiments and Results}
 
-\subsection{Setup}
-All metrics come from the project's results files. Macro F1 is the primary metric; Against F1 is reported
-because it is the rare class. Training ran on Kaggle T4 GPUs; prediction runs on a laptop CPU.
-
 \subsection{Earlier fixed-split experiments}
-Before CV, every model family was trained on the train split, chosen on the 522 validation comments and scored
-on the 538 test comments (Table~\ref{tab:fixed}). These test numbers come from 18 configurations, each scored
-once; they informed the design of the CV study but are not used to select the final system. QLoRA had the highest
-validation Macro F1. Adding translated data (E3) raised validation Macro F1 but lowered test Macro F1, a
-disagreement that motivated testing augmentation under CV instead of on one small split.
+All metrics come from the results files; training ran on Kaggle T4 GPUs. Before CV, every model family was
+trained on the train split, chosen on the 522 validation comments and scored once on the 538 test comments
+(Table~\ref{tab:fixed}); these scores shaped the CV study but select nothing. Adding translated data (E3) raised
+validation but lowered test Macro F1, which motivated testing augmentation under CV.
 
 \begin{table}[t]
 \centering
@@ -37,12 +32,9 @@ E4 QLoRA Qwen3-4B & 0.687 & 0.678 [0.598, 0.742] & 0.419 \\
 
 \subsection{Cross-validation: effect of translated data}
 Table~\ref{tab:cv} gives Stage~A of the CV study: mmBERT-base with recipes R0--R5 on pooled OOF predictions of
-3,287 comments. Every recipe with extra data has a higher selection score than the R0 control (0.589--0.642
-against 0.577). The gain comes mostly from the balanced-prior score (0.553 for R0, up to 0.648 for R5); pooled
-Macro F1 changes by $-0.013$ to $+0.043$, and Against F1 rises from 0.263 to 0.400 for R4 and 0.373 for R5. Under
-the selection rule, R1 beats R0 (+0.034, 4 of 5 folds) and R5 beats R1 (+0.032, 4 of 5 folds), while R4 does not
-beat R5 ($-0.003$), so R5 is chosen for Stage~A. No paired CI excludes zero: the evidence for augmentation rests
-on consistent fold wins, not on significance, and translation helps mainly when the class mix is balanced.
+3,287 comments. Every recipe with extra data beats the R0 control on selection score (0.589--0.642 against
+0.577), mostly through the balanced-prior score (0.553 for R0, 0.648 for R5). R1 beats R0 and R5 beats R1 (4 of 5
+folds each), R4 does not beat R5, so R5 is chosen. No paired CI excludes zero: the evidence rests on fold wins.
 
 \begin{table}[t]
 \centering
@@ -65,17 +57,44 @@ R4 & 0.644 [0.590, 0.687] & 0.400 & 0.634 & 0.639 & 0.647 / 0.611 \\
 \end{table}
 
 \subsection{Final comparison and test check}
-Stage~B trains QLoRA only with the recipe chosen in Stage~A (R5, folds 0--2 under the 240-GPU-minute budget);
-there is no QLoRA R0 control, because Stage~A already measured the effect of the extra data and the shared GPU
-quota (two sessions at a time) was needed for the final model. Stage~B, Stage~C (prompted Qwen3-8B under the same
-folds) and probability-averaging ensembles are compared with the same rule. Their pooled OOF Macro F1 is \pending{}, the
-selected system is \pending{}, and its single test check gives Macro F1 \pending{}, Against F1 \pending{},
-Hindi / Bengali Macro F1 \pending{} / \pending{}, and balanced-prior Macro F1 \pending{}.
+Stage~B trains QLoRA with the Stage~A recipe only (R5, folds 0--2 under the GPU budget; no QLoRA R0 control).
+Stage~B, prompted Qwen3-8B (Stage~C) and probability-averaging ensembles are compared with the same rule
+(Table~\ref{tab:final}). Few-shot prompting matches mmBERT R5 (+0.002, below the 0.01 margin). QLoRA alone gains
++0.037, but its paired CI includes zero and it wins 2 of 3 folds. The mmBERT~+~QLoRA ensemble, with weights chosen
+on the other folds, gains +0.043 with paired CI [0.004, 0.084] and is selected; a third member (Qwen3-8B 5-shot)
+lowers the score. Label-level distillation from Qwen3-8B into mmBERT R5 is a negative result (wins 1 of 5 folds).
+
+\begin{table}[t]
+\centering
+\caption{Final CV comparison (pooled OOF; QLoRA and ensembles on folds 0--2, $n=2{,}032$; others $n=3{,}287$)}
+\label{tab:final}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+System & Macro F1 [95\% CI] & Ag.\ F1 & Bal. & Sel. \\
+\midrule
+Qwen3-8B 0-shot & 0.570 [0.532, 0.604] & 0.216 & 0.476 & 0.523 \\
+Qwen3-8B 5-shot & 0.640 [0.608, 0.670] & 0.323 & 0.650 & 0.645 \\
+mmBERT R5 (hosted) & 0.637 [0.582, 0.682] & 0.373 & 0.648 & 0.642 \\
+mmBERT R5 + distill. & 0.630 [0.582, 0.669] & 0.342 & 0.654 & 0.642 \\
+QLoRA Qwen3-4B R5 & 0.702 [0.646, 0.752] & 0.467 & 0.700 & 0.701 \\
+\textbf{mmBERT + QLoRA} & 0.716 [0.653, 0.766] & 0.495 & 0.700 & \textbf{0.708} \\
++ Qwen3-8B 5-shot & 0.708 [0.650, 0.753] & 0.460 & 0.693 & 0.701 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The ensemble cannot be hosted on a free CPU tier (Section~VII), so the single test check was run for mmBERT
+R5 (trained on train and validation, 3 epochs). It gives Macro F1 0.563 [0.504, 0.624], Against F1 0.138 (2 of 21
+found), Hindi / Bengali 0.542 / 0.557 and balanced-prior 0.478, well below CV. The hosted LLM vote
+(gemini-3.5-flash-lite, fixed 0.7/0.3 rule) raises Macro F1 to 0.637 [0.558, 0.713] and Against F1 to 0.276, an
+optimistic figure because that LLM was an annotator. The ensemble has no test check.
 
 \subsection{Robustness}
 On the earlier fixed split, character noise and partial romanisation of the test comments (noisy copy) lowered
 Macro F1 by $0.005\pm0.005$ for mmBERT~+~B+C+D (three seeds) and by 0.009 for QLoRA. On the 217-comment challenge
 set, QLoRA reached Macro F1 0.825 (implicit 0.704, negation 0.829, sarcasm 0.818, topic-not-target 0.918) and
-mmBERT~+~B+C+D $0.757\pm0.042$. Implicit stance is the hardest phenomenon for both. The noisy-copy and challenge
-scores of the selected system are \pending{}. Bengali test results are noisy: the Bengali test split holds only
-4 Against comments.
+mmBERT~+~B+C+D $0.757\pm0.042$. Implicit stance is the hardest phenomenon for both. In the test check of mmBERT
+R5, the noisy copy scored 0.591 against 0.563 on the clean test (no drop) and the challenge set 0.767 (Against F1
+0.763). Bengali test results are noisy: the Bengali test split holds only 4 Against comments.
