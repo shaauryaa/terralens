@@ -99,6 +99,23 @@ def test_make_teacher_probs_checks_pool_coverage(tmp_path):
         mod.build_teacher(files + [files[0]], None)
 
 
+def test_teacher_from_predictions_one_hot_and_checks(tmp_path):
+    mod = _script("make_teacher_probs")
+    f = tmp_path / "x_test.csv"
+    pd.DataFrame({"id": ["t1", "t2", "t3"], "gold": ["None", "None", "Favour"],
+                  "pred": ["Favour", "Against", "None"]}).to_csv(f, index=False)
+    out = mod.teacher_from_predictions(f, {"t1", "t2", "t3"}, {"a", "b"})
+    assert list(out.columns) == ["id", *COLS] and "gold" not in out.columns
+    assert out[COLS].to_numpy().tolist() == [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    with pytest.raises(SystemExit, match="1 missing"):
+        mod.teacher_from_predictions(f, {"t1", "t2", "t3", "t4"}, set())
+    with pytest.raises(SystemExit, match="CV pool"):
+        mod.teacher_from_predictions(f, {"t1", "t2", "t3"}, {"t2"})
+    pd.DataFrame({"id": ["t1"], "pred": ["maybe"]}).to_csv(f, index=False)
+    with pytest.raises(SystemExit, match="unknown predicted labels"):
+        mod.teacher_from_predictions(f, {"t1"}, set())
+
+
 # ------------------------------------------------------------------------------------------------ training path
 
 
