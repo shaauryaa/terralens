@@ -134,14 +134,16 @@ def test_r2_only_against_at_most_600_kaggle_last():
     out, rep = R.apply_recipe(big_extra(), cfg, seed=42)
     assert len(out) == 600 and set(out["label"]) == {"Against"}
     by = out["source_dataset"].value_counts().to_dict()
-    # priority: gwsd (1200 Against) fills the cap before Kaggle is reached
-    assert by == {"gwsd": 600}
+    # first tier (gwsd 1200 + four smaller sets) fills the cap at random before Kaggle is reached
+    assert "kaggle_climate_sentiment" not in by and "youtube_romanised" not in by
+    assert by["gwsd"] > 400 and by.get("synthetic", 0) > 0  # one tier: not a strict order inside it
     small = big_extra(n_per=100)  # Against: gwsd 100, four small sets 40 each (260), Kaggle 100
     out, _ = R.apply_recipe(small, cfg, seed=42)
     assert len(out) == 360  # under the cap: everything is kept
     out, _ = R.apply_recipe(small, dict(cfg, extra_caps={"Against": 300}), seed=42)
     by = out["source_dataset"].value_counts().to_dict()
     assert by["gwsd"] == 100 and by["semeval_climate"] == 40 and by["synthetic"] == 40
+    assert by["youtube_romanised"] == 40  # second tier, all taken
     assert by["kaggle_climate_sentiment"] == 300 - 260  # Kaggle only fills what is left
 
 

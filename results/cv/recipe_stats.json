@@ -1,7 +1,7 @@
 {
   "experiment_id": "recipe_stats",
   "script": "scripts/recipe_stats.py",
-  "timestamp": "2026-12-02T00:08:19+00:00",
+  "timestamp": "2026-12-02T00:45:50+00:00",
   "seed": 42,
   "config": {
     "configs": [
@@ -58,13 +58,19 @@
         "Against": 600
       },
       "extra_priority": [
-        "gwsd",
-        "semeval_climate",
-        "climatestance_gold",
-        "climatestance_reddit",
-        "synthetic",
-        "youtube_romanised",
-        "kaggle_climate_sentiment"
+        [
+          "gwsd",
+          "semeval_climate",
+          "climatestance_gold",
+          "climatestance_reddit",
+          "synthetic"
+        ],
+        [
+          "youtube_romanised"
+        ],
+        [
+          "kaggle_climate_sentiment"
+        ]
       ],
       "class_weights_from": "all",
       "two_stage_epochs": 0
@@ -681,10 +687,11 @@
               "None": 0
             },
             "by_source_dataset": {
-              "gwsd": 487,
-              "climatestance_gold": 75,
-              "semeval_climate": 36,
-              "climatestance_reddit": 2
+              "gwsd": 302,
+              "climatestance_reddit": 126,
+              "synthetic": 98,
+              "climatestance_gold": 53,
+              "semeval_climate": 21
             }
           },
           "two_stage_epochs": 0,
@@ -741,10 +748,11 @@
               "None": 0
             },
             "by_source_dataset": {
-              "gwsd": 487,
-              "climatestance_gold": 75,
-              "semeval_climate": 36,
-              "climatestance_reddit": 2
+              "gwsd": 296,
+              "climatestance_reddit": 127,
+              "synthetic": 99,
+              "climatestance_gold": 54,
+              "semeval_climate": 24
             }
           },
           "two_stage_epochs": 0,
@@ -801,10 +809,11 @@
               "None": 0
             },
             "by_source_dataset": {
-              "gwsd": 487,
-              "climatestance_gold": 75,
-              "semeval_climate": 36,
-              "climatestance_reddit": 2
+              "gwsd": 306,
+              "climatestance_reddit": 126,
+              "synthetic": 96,
+              "climatestance_gold": 50,
+              "semeval_climate": 22
             }
           },
           "two_stage_epochs": 0,
@@ -861,10 +870,11 @@
               "None": 0
             },
             "by_source_dataset": {
-              "gwsd": 487,
-              "climatestance_gold": 75,
-              "semeval_climate": 36,
-              "climatestance_reddit": 2
+              "gwsd": 304,
+              "climatestance_reddit": 126,
+              "synthetic": 97,
+              "climatestance_gold": 51,
+              "semeval_climate": 22
             }
           },
           "two_stage_epochs": 0,
@@ -921,10 +931,11 @@
               "None": 0
             },
             "by_source_dataset": {
-              "gwsd": 487,
-              "climatestance_gold": 75,
-              "semeval_climate": 36,
-              "climatestance_reddit": 2
+              "gwsd": 293,
+              "climatestance_reddit": 130,
+              "synthetic": 99,
+              "climatestance_gold": 54,
+              "semeval_climate": 24
             }
           },
           "two_stage_epochs": 0,

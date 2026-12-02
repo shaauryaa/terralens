@@ -2,7 +2,7 @@
   "experiment_id": "launch_plan",
   "script": "scripts/cv_plan.py",
   "seed": null,
-  "timestamp": "2026-12-02T00:42:17+00:00",
+  "timestamp": "2026-12-02T00:45:51+00:00",
   "note": "all minutes are estimated, not measured",
   "best_recipe": "<K>",
   "best_recipe_source": "not known yet: run Stage A and aggregate first (placeholder <K>)",

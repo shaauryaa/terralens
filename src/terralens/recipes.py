@@ -7,8 +7,9 @@ Every option is a config key, so each data recipe is a YAML file and never a cod
                          (e.g. "kaggle_climate_sentiment:Against" = the Kaggle "Anti" tweets)
     extra_only_labels    keep only extra rows with these labels (e.g. [Against])
     extra_caps           {label: max rows}; labels not listed are not capped
-    extra_priority       source_dataset order used when a cap applies (listed first are taken first, the rest after
-                         them; random order inside each group, seed = run seed). Without it the sample is random.
+    extra_priority       tiers of source_dataset used when a cap applies: a list whose items are a dataset name or a
+                         list of names (one tier). Earlier tiers are taken first, unlisted datasets last; rows are in
+                         random order inside a tier (seed = run seed). Without it the sample is random.
     extra_weight         per-row loss weight for every non-YouTube row (YouTube rows weigh 1.0)
     class_weights_from   "all" (default: every training row) or "youtube" (Source A training rows only)
     two_stage_epochs     > 0: first train that many epochs on the extra rows only, then fine-tune on Source A only
@@ -150,7 +151,8 @@ def apply_recipe(extra: pd.DataFrame, cfg: dict, seed: int = 42) -> tuple[pd.Dat
         raise ValueError(f"extra_caps has unknown labels {bad}")
     if caps:
         rng = np.random.default_rng(seed)
-        prio = {ds: i for i, ds in enumerate(cfg.get("extra_priority") or [])}
+        prio = {ds: i for i, tier in enumerate(cfg.get("extra_priority") or [])
+                for ds in ([tier] if isinstance(tier, str) else tier)}
         parts = []
         for lab in LABELS:
             part = extra[extra["label"] == lab]

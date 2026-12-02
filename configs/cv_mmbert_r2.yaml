@@ -23,5 +23,7 @@ extra_train:
   - data/processed/synthetic.csv
 extra_only_labels: [Against]
 extra_caps: {Against: 600}
-extra_priority: [gwsd, semeval_climate, climatestance_gold, climatestance_reddit, synthetic, youtube_romanised,
-                 kaggle_climate_sentiment]
+extra_priority:                # tiers: rows are drawn at random inside a tier, earlier tiers first
+  - [gwsd, semeval_climate, climatestance_gold, climatestance_reddit, synthetic]
+  - [youtube_romanised]        # romanised copies of training-fold comments (not named in the recipe)
+  - [kaggle_climate_sentiment]
