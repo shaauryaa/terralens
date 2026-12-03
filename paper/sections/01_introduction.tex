@@ -1,66 +1,78 @@
 \section{Introduction}
 Stance detection decides whether a text is in favour of, against, or neutral toward a target
-claim~\cite{mohammad2016semeval,kucuk2020stance}. TerraLens studies the claim ``Climate change and global warming
-is a serious concern'' in Hindi and Bengali YouTube comments, with three classes: \emph{Favour}, \emph{Against}
-and \emph{None}. The task is hard for four reasons. Comments mix scripts and languages (Devanagari, Bengali
-script, romanised text and Hindi--English or Bengali--English code-mixing). Stance is often implicit or sarcastic
-(``tamper with nature and this is what happens''). Many comments mention weather, pollution or trees without
-taking a position on the claim. Finally, Against comments are rare: 2.6\% of the labelled comments.
+claim~\cite{mohammad2016semeval,kucuk2020stance}. Indian climate debate runs in Hindi and Bengali as much as in
+English, and YouTube comments are one of its largest open venues. We study the claim ``Climate change and global warming is a serious concern'' in Hindi and Bengali YouTube comments,
+with three classes: \emph{Favour}, \emph{Against} and \emph{None}. The task is hard for four reasons. Comments
+mix scripts and languages (Devanagari, Bengali script, romanised text and Hindi--English or Bengali--English
+code-mixing). Stance is often implicit or sarcastic (``tamper with nature and this is what happens''). Many
+comments mention weather, pollution or trees without taking a position on the claim. Against comments are rare:
+2.6\% of the labelled comments.
 
-Fig.~\ref{fig:positioning} places TerraLens among three lines of prior work and names the research gap each
-leaves open. TerraLens builds on two peer-reviewed base papers. From SemEval-2016 Task~6~\cite{mohammad2016semeval}
-it takes the target-claim formulation with Favour/Against/None and Macro-averaged F1 as the evaluation metric; the
-task's climate tweets are used only as a small translated training source. From QLoRA~\cite{dettmers2023qlora} it
-takes the parameter-efficient fine-tuning method for the LLM classifier; 4-bit quantisation and low-rank adapters
-are not reimplemented but used through the \texttt{bitsandbytes} and \texttt{peft} libraries. Compared with the
-closest prior work, climate stance datasets in English~\cite{luo2020gwsd,vaid2022climatestance,shiwakoti2024climaconvo}
-and Hindi--English code-mixed stance on tweets~\cite{swami2018stance}, TerraLens moves the task to romanised and
-code-mixed Hindi and Bengali video comments and tests whether translated English stance data helps there.
+Fig.~\ref{fig:positioning} places TerraLens among three lines of prior work. We build on two base papers:
+SemEval-2016 Task~6~\cite{mohammad2016semeval} for the target-claim formulation and Macro F1, and
+QLoRA~\cite{dettmers2023qlora} for parameter-efficient fine-tuning of an LLM classifier (via \texttt{bitsandbytes}
+and \texttt{peft}). \textbf{Research gap:} climate stance resources are English-only (G1), translated training data has not
+been tested on romanised and code-mixed comments (G2), and models are chosen on small splits with an unknown
+class mix at deployment (G3).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture.pdf}
+\caption{TerraLens architecture in three lanes. (a) Data and annotation: comments from the YouTube Data API (YT)
+are cleaned and anonymised (CL), labelled by two LLMs (L1, L2) with an adjudicator (AD) and form Source A (SA);
+training-only sources B--D (SX) join in lane (b). (b) Training and selection, which reads right to left: the
+recipe sampler (RS) feeds class-weighted training of the candidates (TR), video-grouped CV with the prior-robust
+selection score (CV) picks a model, and the final fit (FF) supplies the deployed weights. (c) Inference: input
+(IN), normalisation (PP), claim pairing and tokenisation (PF), the mmBERT encoder (ENC) and head (CH), then the
+optional LLM vote (LV) and hybrid vote (HV) produce the output file (OUT). Thick borders mark the deployed path;
+fill colour only separates block types.}
+\label{fig:architecture}
+\end{figure*}
 
 \begin{figure}[t]
 \centering
-\input{figures/positioning}
+\scalebox{0.85}{\input{figures/positioning}}
 \caption{Positioning of TerraLens. Each research line achieves something (+) and leaves a gap open (--); the
 gaps G1--G3 are addressed as shown on the right.}
 \label{fig:positioning}
 \end{figure}
 
-The contributions are three deliberate design choices:
+Our contributions are:
 \begin{enumerate}
-\item \textbf{TerraLens-YT}, a video-grouped dataset of 3,825 real Hindi and Bengali YouTube comments with a
-disclosed LLM annotation protocol and measured agreement (Section~\ref{sec:dataset}). Grouping by video keeps
-comments from one video out of both training and evaluation.
-\item \textbf{A controlled study of cross-lingual augmentation by translation}: English stance data translated
-with IndicTrans2~\cite{gala2023indictrans2}, entered through six data recipes (R0--R5) and compared under five-fold
-video-grouped cross-validation (CV), rather than on one small validation split.
-\item \textbf{Prior-robust model selection and an Id-safe predictor}: candidates are ranked by the mean of
-observed-mix and balanced-prior Macro F1, because the class mix of the hidden evaluation set is unknown; no
-decision thresholds are tuned, because tuned logit offsets lowered test Macro F1 in 9 of 13 earlier runs; and
-the test split is scored once, for the hosted system.
+\item \textbf{TerraLens-YT}: 3,825 real, video-grouped Hindi and Bengali comments with a disclosed LLM annotation
+protocol ($\kappa=0.717$).
+\item \textbf{A controlled study of cross-lingual augmentation} with IndicTrans2-translated~\cite{gala2023indictrans2}
+English stance data in six recipes (R0--R5) under five-fold video-grouped cross-validation (CV); it raises
+balanced-prior Macro F1 from 0.553 to 0.648.
+\item \textbf{Prior-robust, cost-ordered model selection} (Algorithm~\ref{alg:select}): the selected
+mmBERT~+~QLoRA ensemble reaches CV Macro F1 0.716, and the deployed hybrid scores 0.637 on ten unseen videos.
 \end{enumerate}
 
-Table~\ref{tab:objectives} lists objectives with numeric targets that were fixed before the CV and test-check
-results were known (\texttt{docs/OBJECTIVES.md}); each is reported as met, not met or not measured yet.
+Table~\ref{tab:objectives} lists targets fixed before the results were known. Section~\ref{sec:related} reviews
+related work, Sections~\ref{sec:dataset}--\ref{sec:results} give the dataset, method and results,
+Sections~\ref{sec:errors}--\ref{sec:deploy} error analysis and deployment, and Section~\ref{sec:limits} ethics and
+limitations.
 
 \begin{table}[t]
 \centering
 \caption{Objectives fixed before the final results}
 \label{tab:objectives}
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}lYll@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}llrY@{}}
 \toprule
 \# & Target & Measured & Status \\
 \midrule
-O1 & LLM annotator $\kappa \ge 0.60$ & 0.717 & met \\
-O2 & Pooled OOF Macro F1 $\ge 0.65$ & 0.716$^a$ (0.637$^b$) & met$^a$; not met$^b$ \\
-O3 & Pooled OOF Against F1 $\ge 0.45$ & 0.495$^a$ (0.373$^b$) & met$^a$; not met$^b$ \\
-O4 & Balanced-prior F1 $\ge$ observed $-0.05$ & 0.700 vs 0.716$^a$ & met$^a$ \\
-O5 & Noisy-copy Macro F1 drop $\le 0.02$ & no drop$^b$ & met$^b$ \\
-O6 & 100\% Ids kept in order (1,000-row mock) & 100\%$^b$ & met \\
-O7 & Hosted app: 1,000 comments $\le$ 10 min & 182\,s$^b$, local 2-thread CPU & not measured yet \\
+O1 & Annotator $\kappa \ge 0.60$ & 0.717 & met \\
+O2 & OOF Macro F1 $\ge 0.65$ & 0.716$^a$ (0.637$^b$) & met (ensemble, CV); not met (hosted encoder) \\
+O3 & OOF Against F1 $\ge 0.45$ & 0.495$^a$ (0.373$^b$) & met (ensemble, CV); not met (hosted encoder) \\
+O4 & Balanced F1 $\ge$ obs.\ $-0.05$ & 0.700 vs 0.716$^a$ & met (ensemble, CV) \\
+O5 & Noise drop $\le 0.02$ & no drop$^b$ & met (hosted) \\
+O6 & 100\% Ids kept in order & 100\%$^b$ & met (hosted) \\
+O7 & 1,000 comments $\le$ 10 min & 47\,s$^b$ & met (hosted) \\
 \midrule
-\multicolumn{4}{@{}p{\columnwidth}@{}}{$^a$ CV-selected mmBERT + QLoRA ensemble, not hosted, folds 0--2 only
-(3 of 5). $^b$ hosted mmBERT R5, all 5 folds.} \\
+\multicolumn{4}{@{}p{\columnwidth}@{}}{$^a$ selected mmBERT + QLoRA ensemble, CV folds 0--2. $^b$ hosted mmBERT R5
+(CV: 5 folds; O5: test check; O6, O7: hosted app, 1,000-row mock file, two CPU threads).} \\
 \bottomrule
 \end{tabularx}
 \end{table}

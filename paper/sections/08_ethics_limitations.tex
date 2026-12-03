@@ -1,13 +1,16 @@
-\section{Ethics, Privacy and Fairness}
-No usernames, channel names, timestamps, like counts, locations or other author attributes are used as features
-or released; handles in the text are replaced by \texttt{@user}. A public release holds comment Ids and labels
-only. The LLM annotators may carry their own biases into the labels. TerraLens is an advisory analysis aid, not a
-tool for moderating content or judging individuals.
+\section{Ethics and Limitations}\label{sec:limits}
+\textbf{Ethics.} No author attributes are used or released; handles become \texttt{@user}, and a public release
+holds comment Ids and labels only. TerraLens is an advisory aid, not a tool for moderating content or judging
+individuals.
 
-\section{Limitations}
-The labels come from LLM annotators and have not yet been verified by native speakers of Hindi and Bengali;
-agreement between the annotators is not the same as correctness. The Against class is small (100 comments) and
-only 4 of the 64 videos have a sceptic leaning, so Against F1 has wide intervals, above all for Bengali. The
-CV-selected ensemble is not the hosted system and has no test check. The translated sources (tweets, news, Reddit) differ in
-domain and label definitions from video comments. The class mix of the hidden evaluation set is unknown; the balanced-prior score reduces
-but does not remove this risk.
+\textbf{Limitations.} (1) The labels come from LLM annotators, which may carry their own biases, and have not been
+checked by native speakers. On 303 English ClimateStance comments with agreeing human
+labels~\cite{vaid2022climatestance}, the annotators reached Macro F1 0.637 (Claude Sonnet), 0.641 (Gemini) and
+0.608 (gpt-oss-120b); ClimateStance calls opposition to climate policy Against (None here), so these understate
+agreement. The Fleiss' $\kappa$ of 0.784 used items where two models already agreed and is biased upward. (2) Against
+is small (100 comments; 4 of 64 videos lean sceptic), so Against F1 has wide intervals; the Bengali test split has
+only 4 Against comments. (3) QLoRA and the ensembles were scored on folds 0--2 only (GPU budget), and the ensemble is
+not hosted: Qwen3-4B on 2 vCPUs is estimated (not measured) at 141 minutes per 1,000 comments.
+(4) The voting LLM (gemini-3.5-flash-lite) also labelled the data, so the hybrid test score is optimistic (encoder
+alone: 0.563). (5) Translated sources differ from video comments in domain and label definitions. (6) The hidden
+set's class mix is unknown; the balanced-prior score reduces but does not remove this risk.

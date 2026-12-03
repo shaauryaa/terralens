@@ -1,19 +1,29 @@
-\section{Error Analysis}
-The QLoRA model of the fixed split made 68 errors on the 522 validation comments; 40 were sampled and assigned
-a category by hand from English glosses. The most common confusion is None read as Favour (20 of 40), followed by
-Favour read as None (7). The leading causes are blame, politics or conspiracy without a view on seriousness (6),
-topic but not target, such as pollution, population or trees (5), generic agreement or praise (5), comments that
-need the video for context (4), sarcasm (4) and implicit stance (4); two look like label noise. Examples
-(romanised Hindi, English gloss, gold and predicted label):
+\section{Error Analysis}\label{sec:errors}
+The fixed-split QLoRA model made 68 errors on the 522 validation comments; we sampled 40 and assigned causes by
+hand from English glosses. The most common confusion is None read as Favour (20 of 40), then Favour read as None
+(7). Leading causes are blame or conspiracy without a view on seriousness (6), topic but not target such as
+pollution or trees (5), generic praise (5), missing video context (4), sarcasm (4) and implicit stance (4); two
+look like label noise (Table~\ref{tab:errors}).
 
-\begin{itemize}
-\item ``Nahi nahi ji, doodh ke naam par ZEHER becha jaa raha hai.'' \gloss{No, no: poison is being sold in the
-name of milk.} Gold None, predicted Favour (topic, not target).
-\item ``Prakiritk chej se chedh chadh karoge tho yahi sb hoga.'' \gloss{If you tamper with nature, this is what
-will happen.} Gold Favour, predicted None (implicit stance).
-\item ``Duniya mutthi bhar amiron ki gulam hone ja rhi hai.'' \gloss{The world is about to become the slave of
-a handful of rich people.} Gold None, predicted Favour (blame or conspiracy).
-\end{itemize}
+\begin{table}[t]
+\centering
+\caption{Typical errors (romanised Hindi; G: gold, P: predicted)}
+\label{tab:errors}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\columnwidth}{@{}YYccl@{}}
+\toprule
+Comment & English gloss & G & P & Cause \\
+\midrule
+Nahi nahi ji, doodh ke naam par ZEHER becha jaa raha hai. & No, no: poison is being sold in the name of milk. &
+None & Fav. & topic \\
+Prakiritk chej se chedh chadh karoge tho yahi sb hoga. & If you tamper with nature, this is what will happen. &
+Fav. & None & implicit \\
+Duniya mutthi bhar amiron ki gulam hone ja rhi hai. & The world is about to become the slave of a handful
+of rich people. & None & Fav. & blame \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-The model treats environmental vocabulary as a sign of concern: guideline rules 1 and 5 (target, not topic;
-blame alone is None) are the distinctions it misses most.
+The model treats environmental vocabulary as a sign of concern: it misses rule 1 (target, not topic) and rule 5
+(blame alone is None) most.

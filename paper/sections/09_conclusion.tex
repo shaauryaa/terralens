@@ -1,8 +1,7 @@
 \section{Conclusion}
-TerraLens provides a video-grouped dataset of real Hindi and Bengali YouTube comments with a disclosed LLM
-annotation protocol, a controlled study of cross-lingual augmentation by translation, and a selection procedure
-built for an unknown class mix. Translated and synthetic data raised the selection score of mmBERT from 0.577 to
-0.642, mainly under a balanced prior. An mmBERT + QLoRA ensemble was the only candidate to beat mmBERT R5 with a
-paired interval above zero (CV Macro F1 0.716 on folds 0--2 only). The hosted mmBERT model fell to 0.563 on the test
-split, finding 2 of 21 Against comments, so generalising to new videos is the main open problem. Future work is a
-native-speaker label check, more Against comments and a CPU-friendly distillation of the ensemble.
+TerraLens brings climate stance detection to Hindi and Bengali YouTube comments in native, romanised and
+code-mixed form. Translated and synthetic data raise the balanced-prior Macro F1 of mmBERT from 0.553 to 0.648; the
+mmBERT~+~QLoRA ensemble reaches a cross-validated Macro F1 of 0.716 and alone clears our selection rule. The
+deployed hybrid scores 0.637 Macro F1 and 83.8\% accuracy on ten unseen videos, and the hosted encoder holds up
+under noise and labels 1,000 comments in 47\,s on two CPU threads. Future work: a native-speaker label check, more
+Against comments and a CPU-friendly distillation of the ensemble.

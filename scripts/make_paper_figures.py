@@ -192,7 +192,7 @@ def robustness_data(results_dir: Path = RESULTS) -> dict:
                 "noisy": (ms["noisy_macro_f1"]["mean"], sd("noisy_macro_f1")),
                 "challenge": (ms["challenge_macro_f1"]["mean"], sd("challenge_macro_f1"))}
         vals.update(_phen_mean(plain))
-        label = f"{name} (mean ± SD, {n_runs} seeds)" if n_runs > 1 else name
+        label = f"{name} ({n_runs} seeds)" if n_runs > 1 else name
         groups.append({"name": label, "values": vals, "n_runs": n_runs})
     ftc = load(results_dir / "final_test_check.json")
     ex = ftc.get("extra_eval") or {}
@@ -201,7 +201,7 @@ def robustness_data(results_dir: Path = RESULTS) -> dict:
                 "challenge": (ex["challenge"]["macro_f1"], None)}
         for k, v in (ex["challenge"].get("by_phenomenon") or {}).items():
             vals[k] = (v["macro_f1"], None)
-        groups.append({"name": "mmBERT R5, hosted (overall only)", "values": vals, "n_runs": 1})
+        groups.append({"name": "mmBERT R5 (hosted)", "values": vals, "n_runs": 1})
     phen = [p for p in PHENOMENON_ORDER if any(p in g["values"] for g in groups)]
     phen += sorted({k for g in groups for k in g["values"]} - set(phen) - {"clean", "noisy", "challenge"})
     return {"groups": groups, "categories": ["clean", "noisy", "challenge", *phen]}
@@ -228,7 +228,7 @@ def _value_grid(ax, axis: str = "y") -> None:
 
 def fig_recipes(d: dict, out_dir: Path) -> Path:
     rows, ctrl = d["rows"], d["control"]
-    fig, ax = plt.subplots(figsize=(COL_W, 2.15), layout="constrained")
+    fig, ax = plt.subplots(figsize=(COL_W, 1.55), layout="constrained")
     xs = list(range(len(rows)))
     dx = 0.17
     ci_i = next(i for i, r in enumerate(rows) if r["exp_id"] == d["chosen"])
@@ -270,7 +270,7 @@ def fig_recipes(d: dict, out_dir: Path) -> Path:
 
 def fig_models(d: dict, out_dir: Path) -> Path:
     rows = d["rows"]
-    fig, ax = plt.subplots(figsize=(COL_W, 2.05), layout="constrained")
+    fig, ax = plt.subplots(figsize=(COL_W, 1.6), layout="constrained")
     for y, r in enumerate(rows):
         chosen = r["exp_id"] == d["chosen"]
         c = BLUE if r["all_folds"] else VERMILLION
@@ -298,13 +298,13 @@ def fig_models(d: dict, out_dir: Path) -> Path:
     if part:
         handles.append(Line2D([], [], marker="o", color=VERMILLION, mfc="white", ms=4, linewidth=1.0,
                               label=f"folds {min(part['folds'])}–{max(part['folds'])} (n = {part['n']:,})"))
-    ax.legend(handles=handles, ncols=1, loc="lower right", borderaxespad=0.1, handlelength=1.6)
+    fig.legend(handles=handles, ncols=2, loc="outside lower center", handlelength=1.6)
     return _save(fig, "fig_models.pdf", out_dir)
 
 
 def fig_confusion(d: dict, out_dir: Path) -> Path:
     cmap = LinearSegmentedColormap.from_list("recall", ["#ffffff", "#c6dbef", "#6baed6", "#4292c6"])
-    fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.6), layout="constrained")
+    fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.5), layout="constrained")
     im = None
     for k, (ax, (title, m, _), share) in enumerate(zip(axes, d["panels"], d["row_share"])):
         im = ax.imshow(share, cmap=cmap, vmin=0, vmax=1)
@@ -335,7 +335,7 @@ def fig_robustness(d: dict, out_dir: Path) -> Path:
     groups, cats = d["groups"], d["categories"]
     names = {"clean": "Clean\ntest", "noisy": "Noisy\ntest", "challenge": "Challenge\nset", **PHENOMENON_NAME}
     colors, hatches = [BLUE, YELLOW, PURPLE], ["", "//////", "...."]
-    fig, ax = plt.subplots(figsize=(COL_W, 2.2), layout="constrained")
+    fig, ax = plt.subplots(figsize=(COL_W, 1.55), layout="constrained")
     w = 0.8 / len(groups)
     for gi, g in enumerate(groups):
         for ci, c in enumerate(cats):
@@ -361,8 +361,8 @@ def fig_robustness(d: dict, out_dir: Path) -> Path:
     _value_grid(ax)
     handles = [Patch(facecolor=colors[i], hatch=hatches[i], edgecolor=INK, linewidth=0.4, label=g["name"])
                for i, g in enumerate(groups)]
-    ax.legend(handles=handles, ncols=1, loc="lower left", bbox_to_anchor=(0, 1.0), borderaxespad=0.2,
-              handleheight=1.0, labelspacing=0.25)
+    ax.legend(handles=handles, ncols=3, loc="lower left", bbox_to_anchor=(-0.08, 1.0), borderaxespad=0.2,
+              handleheight=1.0, handlelength=1.2, columnspacing=0.7, fontsize=6.3)
     return _save(fig, "fig_robustness.pdf", out_dir)
 
 

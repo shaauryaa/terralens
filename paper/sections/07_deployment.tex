@@ -1,14 +1,8 @@
-\section{Deployment}
-The hosted model is mmBERT R5 (seed 42) fitted on all 3,825 labelled comments plus the R5 extra data, not the
-CV-selected ensemble: Qwen3-4B on a free 2-vCPU host is estimated (not measured) at about 141 minutes per 1,000
-comments, far over objective O7. A FastAPI web application in a Docker container serves it: the page classifies
-one comment (class probabilities, influential words) or turns an \texttt{input.csv} or Excel file into
-\texttt{output\_11.csv}. With an LLM API key configured, file jobs add an LLM vote by the fixed 0.7/0.3 rule; rows
-the LLM does not answer keep the model's label. The same code runs as
-\texttt{python -m terralens.predict -{}-input input.csv -{}-model <dir> -{}-group-id 11}.
-The predictor reads Ids as strings and writes them back unchanged, in input order, with duplicates kept and empty
-comments predicted as None; it re-reads the written file and deletes it if the row count, Id sequence, header or
-any label fails a check. A model card records the text transform version, checked before loading. On an
-adversarial 1,000-row mock file (odd and duplicated Ids, empty comments), the command line and the web upload both
-returned all 1,000 Ids exactly and in order, with identical files (O6). On a laptop CPU limited to 2 threads they
-took 181\,s and 182\,s; the hosted timing (O7) is not measured yet.
+\section{Deployment}\label{sec:deploy}
+The deployed model is mmBERT R5 (seed 42) fitted on all 3,825 labelled comments plus the R5 extra data. A FastAPI
+application on Azure Container Apps classifies one comment or turns an \texttt{input.csv} or Excel file into
+\texttt{output\_11.csv}, adding the LLM vote of Eq.~(\ref{eq:hybrid}) when an API key is set; a command-line
+predictor runs the same code. Ids stay unchanged and in input order, and the written file is deleted if the row
+count, Id sequence, header or any label fails a re-read check. On an adversarial 1,000-row mock file (odd and
+duplicated Ids, empty comments), the hosted app on two CPU threads returned all 1,000 Ids exactly and in order in
+47\,s (21.3 rows/s), with 0 label differences from the local predictor, far inside the 10-minute target (O7).

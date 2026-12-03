@@ -23,9 +23,13 @@ def test_dry_run_builds_nothing(capsys):
     assert "dry run" in capsys.readouterr().out
 
 
-def test_paper_sections_exist_and_are_third_person():
+def test_paper_sections_exist_and_follow_style():
+    """Every section is included; the text uses "we" (not "the authors"), spells out Natural Language
+    Processing and has no draft captions left."""
     main = (ROOT / "paper" / "main.tex").read_text(encoding="utf-8")
     for sec in sorted((ROOT / "paper" / "sections").glob("*.tex")):
         assert f"\\input{{sections/{sec.stem}}}" in main
-        words = sec.read_text(encoding="utf-8").lower().replace("\n", " ").split()
-        assert not {"we", "our", "us"} & set(w.strip(".,;:()") for w in words), sec.name
+        text = sec.read_text(encoding="utf-8")
+        assert "DRAFT:" not in text, sec.name
+        assert "NLP" not in text, sec.name
+        assert "the authors" not in text.lower(), sec.name

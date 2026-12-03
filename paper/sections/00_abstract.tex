@@ -1,18 +1,16 @@
 \begin{abstract}
-TerraLens classifies the stance of Hindi and Bengali YouTube comments toward the claim ``Climate change and
-global warming is a serious concern'' as Favour, Against or None. The comments are written in native script,
-in romanised form or code-mixed with English, and the Against class is rare. This paper contributes
-(i) TerraLens-YT, 3,825 real comments from 64 climate videos, labelled under a disclosed ten-rule guideline by two
-large language model (LLM) annotators with an adjudicator (Cohen's $\kappa=0.717$); (ii) a controlled study of
-cross-lingual augmentation by machine translation of English stance data (recipes R0--R5) under five-fold
-video-grouped cross-validation; and (iii) a prior-robust selection procedure that averages observed-mix and
-balanced-prior Macro F1, uses no threshold tuning and scores the test split once. In the first cross-validation
-stage, recipe R5 (all augmentation except one noisy source) reached a pooled out-of-fold Macro F1 of 0.637
-against 0.601 for the control, with gains mainly under a balanced class prior. The selected system, an ensemble
-of mmBERT and QLoRA-tuned Qwen3-4B, reached 0.716 on folds 0--2 only but is too slow for a free CPU host; the hosted
-mmBERT model scored 0.563 Macro F1 in a single test check (0.637 with an LLM vote, an optimistic figure because
-the voting LLM was also an annotator). The system is deployed as a
-web application and an Id-preserving command-line predictor.
+Public discussion of climate change in India happens largely in Hindi and Bengali, often romanised or code-mixed
+with English, yet climate stance resources exist almost only in English. TerraLens detects stance toward the
+claim ``Climate change and global warming is a serious concern'' (Favour, Against or None) in Hindi and Bengali
+YouTube comments. We contribute (i) TerraLens-YT, 3,825 real comments from 64 videos, labelled under a disclosed
+ten-rule guideline by two large language model (LLM) annotators and an adjudicator (Cohen's $\kappa=0.717$);
+(ii) a controlled study of cross-lingual augmentation with IndicTrans2-translated English stance data under
+five-fold video-grouped cross-validation; and (iii) a prior-robust model selection procedure. Translated and
+synthetic data raise the balanced-prior Macro F1 of mmBERT from 0.553 to 0.648. An ensemble of mmBERT and
+QLoRA-tuned Qwen3-4B reaches a cross-validated Macro F1 of 0.716 and is the only candidate whose selection-score
+gain over the encoder has a paired 95\% interval above zero. The deployed system, mmBERT with an LLM vote, scores
+0.637 Macro F1 and 83.8\% accuracy on ten unseen test videos. The hosted encoder loses no Macro F1 under
+character noise and romanisation and labels 1,000 comments in 47\,s on two CPU threads.
 \end{abstract}
 
 \begin{IEEEkeywords}

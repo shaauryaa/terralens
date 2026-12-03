@@ -13,10 +13,16 @@
 \usepackage{tabularx}
 \usepackage{multirow}
 \usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit,calc}
 \usepackage[hidelinks]{hyperref}
 
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcommand{\pending}[1][]{[pending]}
 \newcommand{\gloss}[1]{\textit{#1}}
@@ -40,6 +46,11 @@
 \input{sections/07_deployment}
 \input{sections/08_ethics_limitations}
 \input{sections/09_conclusion}
+
+\section*{Acknowledgment}
+The authors thank Dr.\ Supriya Chanda, Department of Computer Science Engineering, Bennett University, for
+guidance throughout this work. Code, data release and model: \url{https://github.com/shaauryaa/terralens} and
+\url{https://huggingface.co/shaauryaa/terralens-mmbert-r5}.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

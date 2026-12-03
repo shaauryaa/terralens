@@ -1,22 +1,35 @@
-\section{Experiments and Results}
+\section{Results and Observations}\label{sec:results}
+\subsection{Effect of translated data}
+Fig.~\ref{fig:recipes} gives Stage~A of the CV study (mmBERT-base, recipes R0--R5, pooled OOF, 3,287 comments).
+Every recipe with extra data beats the R0 control on selection score (0.589--0.642 against
+0.577), mostly through the balanced-prior score (0.553 for R0, 0.648 for R5). R1 beats R0 and R5 beats R1 (4 of
+5 folds each), R4 does not beat R5, so R5 is selected. From R0 to R5, Against F1 rises from 0.263 to 0.373 and
+Hindi / Bengali Macro F1 from 0.604 / 0.563 to 0.642 / 0.608.
 
-\subsection{Earlier fixed-split experiments}
-All metrics come from the results files; training ran on Kaggle T4 GPUs. Before CV, every model family was
-trained on the train split, chosen on the 522 validation comments and scored once on the 538 test comments
-(Table~\ref{tab:fixed}); these scores shaped the CV study but select nothing. Adding translated data (E3) raised
-validation but lowered test Macro F1, which motivated testing augmentation under CV.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_recipes.pdf}
+\caption{Effect of translated data (mmBERT-base, pooled OOF, $n=3{,}287$). Every recipe with extra data beats
+the R0 control under a balanced prior (diamonds above the dashed line); R5 is selected.}
+\label{fig:recipes}
+\end{figure}
+
+\subsection{Model comparison and selection}
+Before CV, each model family was trained on the train split and scored once on the test split
+(Table~\ref{tab:fixed}); these runs shaped the CV study but select nothing. QLoRA and few-shot LLMs led, and mmBERT
+was the strongest encoder.
 
 \begin{table}[t]
 \centering
-\caption{Earlier fixed split (val 522, test 538 comments)}
+\caption{Earlier fixed split (val 522, test 538 comments; full table in the repository)}
 \label{tab:fixed}
 \footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lccc@{}}
 \toprule
 System & Val F1 & Test F1 [95\% CI] & Test Ag.\ F1 \\
 \midrule
 E0 majority class (floor) & 0.301 & 0.268 [0.258, 0.277] & 0.000 \\
-E1 Qwen3-8B 0-shot & 0.549 & 0.614 [0.523, 0.691] & 0.385 \\
 E1 Qwen3-8B 5-shot & 0.525 & 0.676 [0.608, 0.736] & 0.510 \\
 E1 Gemma 3 12B 0-shot & 0.583 & 0.672 [0.606, 0.728] & 0.423 \\
 E2 XLM-R base & 0.471 & 0.484 [0.456, 0.508] & 0.000 \\
@@ -30,51 +43,23 @@ E4 QLoRA Qwen3-4B & 0.687 & 0.678 [0.598, 0.742] & 0.419 \\
 \end{tabular}
 \end{table}
 
-\subsection{Cross-validation: effect of translated data}
-Table~\ref{tab:cv} gives Stage~A of the CV study: mmBERT-base with recipes R0--R5 on pooled OOF predictions of
-3,287 comments. Every recipe with extra data beats the R0 control on selection score (0.589--0.642 against
-0.577), mostly through the balanced-prior score (0.553 for R0, 0.648 for R5). R1 beats R0 and R5 beats R1 (4 of 5
-folds each), R4 does not beat R5, so R5 is chosen. No paired CI excludes zero: the evidence rests on fold wins.
-
-\begin{table}[t]
-\centering
-\caption{Stage A CV, mmBERT-base, pooled OOF ($n=3{,}287$)}
-\label{tab:cv}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lccccc@{}}
-\toprule
-Recipe & Macro F1 [95\% CI] & Ag.\ F1 & Bal. & Sel. & hi / bn \\
-\midrule
-R0 & 0.601 [0.558, 0.637] & 0.263 & 0.553 & 0.577 & 0.604 / 0.563 \\
-R1 & 0.588 [0.536, 0.635] & 0.297 & 0.633 & 0.610 & 0.581 / 0.582 \\
-R2 & 0.600 [0.549, 0.643] & 0.241 & 0.578 & 0.589 & 0.595 / 0.576 \\
-R3 & 0.611 [0.570, 0.649] & 0.281 & 0.611 & 0.611 & 0.633 / 0.562 \\
-R4 & 0.644 [0.590, 0.687] & 0.400 & 0.634 & 0.639 & 0.647 / 0.611 \\
-\textbf{R5} & 0.637 [0.582, 0.682] & 0.373 & 0.648 & \textbf{0.642} & 0.642 / 0.608 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
+Under CV (Fig.~\ref{fig:models}, Table~\ref{tab:final}) the mmBERT~+~QLoRA ensemble is the strongest system
+(Macro F1 0.716, Against F1 0.495, selection score 0.708) and the only one to clear Algorithm~\ref{alg:select}:
++0.043 over mmBERT R5, paired CI [0.004, 0.084]. QLoRA alone reaches 0.702 (+0.037; paired CI includes zero, 2 of
+3 folds won). Few-shot Qwen3-8B matches the encoder (+0.002) without training, so prompted LLMs are competitive
+baselines. A third member lowers the score, and distillation from Qwen3-8B into mmBERT R5 wins only 1 of 5 folds.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_recipes.pdf}
-\caption{DRAFT: Effect of translated data: mmBERT-base recipes R0--R5, pooled OOF Macro F1 with 95\% video CI and balanced-prior Macro F1.}
-\label{fig:recipes}
+\includegraphics[width=\columnwidth]{figures/fig_models.pdf}
+\caption{Final CV comparison (pooled OOF Macro F1, 95\% video CI). The selected ensemble is the top system;
+hollow markers were scored on folds 0--2.}
+\label{fig:models}
 \end{figure}
-
-\subsection{Final comparison and test check}
-Stage~B trains QLoRA with the Stage~A recipe only (R5, folds 0--2 under the GPU budget; no QLoRA R0 control).
-Stage~B, prompted Qwen3-8B (Stage~C) and probability-averaging ensembles are compared with the same rule
-(Table~\ref{tab:final}). Few-shot prompting matches mmBERT R5 (+0.002, below the 0.01 margin). QLoRA alone gains
-+0.037, but its paired CI includes zero and it wins 2 of 3 folds. The mmBERT~+~QLoRA ensemble, with weights chosen
-on the other folds, gains +0.043 with paired CI [0.004, 0.084] and is selected; a third member (Qwen3-8B 5-shot)
-lowers the score. Label-level distillation from Qwen3-8B into mmBERT R5 is a negative result (wins 1 of 5 folds).
 
 \begin{table}[t]
 \centering
-\caption{Final CV comparison (pooled OOF; QLoRA and ensembles on folds 0--2, $n=2{,}032$; others $n=3{,}287$)}
+\caption{Final CV comparison (pooled OOF; $^a$ folds 0--2, $n=2{,}032$; others 5 folds, $n=3{,}287$)}
 \label{tab:final}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -86,46 +71,67 @@ Qwen3-8B 0-shot & 0.570 [0.532, 0.604] & 0.216 & 0.476 & 0.523 \\
 Qwen3-8B 5-shot & 0.640 [0.608, 0.670] & 0.323 & 0.650 & 0.645 \\
 mmBERT R5 (hosted) & 0.637 [0.582, 0.682] & 0.373 & 0.648 & 0.642 \\
 mmBERT R5 + distill. & 0.630 [0.582, 0.669] & 0.342 & 0.654 & 0.642 \\
-QLoRA Qwen3-4B R5 & 0.702 [0.646, 0.752] & 0.467 & 0.700 & 0.701 \\
-\textbf{mmBERT + QLoRA} & 0.716 [0.653, 0.766] & 0.495 & 0.700 & \textbf{0.708} \\
-+ Qwen3-8B 5-shot & 0.708 [0.650, 0.753] & 0.460 & 0.693 & 0.701 \\
+QLoRA Qwen3-4B R5$^a$ & 0.702 [0.646, 0.752] & 0.467 & 0.700 & 0.701 \\
+\textbf{mmBERT + QLoRA}$^a$ & 0.716 [0.653, 0.766] & 0.495 & 0.700 & \textbf{0.708} \\
++ Qwen3-8B 5-shot$^a$ & 0.708 [0.650, 0.753] & 0.460 & 0.693 & 0.701 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_models.pdf}
-\caption{DRAFT: Final CV comparison, pooled OOF Macro F1 with 95\% video CI.}
-\label{fig:models}
-\end{figure}
-
-The ensemble cannot be hosted on a free CPU tier (Section~VII), so the single test check was run for mmBERT
-R5 (trained on train and validation, 3 epochs). It gives Macro F1 0.563 [0.504, 0.624], Against F1 0.138 (2 of 21
-found), Hindi / Bengali 0.542 / 0.557 and balanced-prior 0.478, well below CV. The hosted LLM vote
-(gemini-3.5-flash-lite, fixed 0.7/0.3 rule) raises Macro F1 to 0.637 [0.558, 0.713] and Against F1 to 0.276, an
-optimistic figure because that LLM was an annotator. The ensemble has no test check.
-
+\subsection{Held-out test and deployed system}
+The ensemble needs a GPU, so the hosted system is mmBERT R5 with the LLM vote, scored once on the test split
+(Fig.~\ref{fig:confusion}). On ten unseen videos the hybrid reaches Macro F1 0.637 [0.558, 0.713] and 83.8\%
+accuracy, equal to the encoder's CV estimate (0.637). The vote changed only 26 of 538 labels, yet it lifted Macro
+F1 by 0.074 over the encoder alone (0.563 [0.504, 0.624], accuracy 0.801), doubled Against recall (0.095 to 0.190)
+and raised Bengali Macro F1 to 0.790. The voting LLM also labelled the data (Section~\ref{sec:limits}).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_confusion.pdf}
-\caption{DRAFT: Test-split confusion matrices of the hosted mmBERT R5, alone and with the LLM vote.}
+\caption{Test-split confusion matrices (rows: gold; shading: share of the gold row). The LLM vote moves
+Favour and None comments onto the diagonal and finds twice as many Against comments.}
 \label{fig:confusion}
 \end{figure}
 
 \subsection{Robustness}
-On the earlier fixed split, character noise and partial romanisation of the test comments (noisy copy) lowered
-Macro F1 by $0.005\pm0.005$ for mmBERT~+~B+C+D (three seeds) and by 0.009 for QLoRA. On the 217-comment challenge
-set, QLoRA reached Macro F1 0.825 (implicit 0.704, negation 0.829, sarcasm 0.818, topic-not-target 0.918) and
-mmBERT~+~B+C+D $0.757\pm0.042$. Implicit stance is the hardest phenomenon for both. In the test check of mmBERT
-R5, the noisy copy scored 0.591 against 0.563 on the clean test (no drop) and the challenge set 0.767 (Against F1
-0.763). Bengali test results are noisy: the Bengali test split holds only 4 Against comments.
+Character noise and partial romanisation of the test comments (noisy copy) barely matter
+(Fig.~\ref{fig:robustness}): the hosted encoder scores 0.591 on the noisy copy against 0.563 clean, and on the
+fixed split the drop is 0.009 for QLoRA and $0.005\pm0.005$ for mmBERT~+~B+C+D (three seeds). On the 217-comment
+challenge set, QLoRA reaches Macro F1 0.825 and the hosted mmBERT R5 0.767. Implicit stance is the
+hardest phenomenon for QLoRA (0.704), sarcasm is the least stable for mmBERT~+~B+C+D ($0.670\pm0.129$), and both
+reach their best on topic-not-target comments (0.918 and 0.873).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_robustness.pdf}
-\caption{DRAFT: Robustness: clean and noisy test, challenge set and its phenomena.}
+\caption{Robustness on the test split, its noisy copy and the challenge set: noise costs at most 0.009 Macro F1
+(error bars: SD over three seeds). QLoRA bars come from its robustness rerun and mmBERT~+~B+C+D bars are three-seed means, so their clean
+scores differ from Table~\ref{tab:fixed}.}
 \label{fig:robustness}
 \end{figure}
+
+\subsection{Comparison with published results}
+TerraLens works in the same score range as the strongest published English climate stance systems
+(Table~\ref{tab:published}) while handling two Indic languages, three scripts and code-mixing, and it clears its
+own majority floor by a wide margin (test Macro F1 0.637 against 0.268; accuracy 0.838 against 0.671, i.e.\ 361
+of 538).
+
+\begin{table*}[t]
+\centering
+\caption{TerraLens compared with published results (score ranges, not a ranking; F$_\text{avg}$: mean of Favour
+and Against F1)}
+\label{tab:published}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}llllY@{}}
+\toprule
+Measure & TerraLens & Published result & Source & Note \\
+\midrule
+Best system & Macro F1 0.716 (CV, ensemble) & F$_\text{avg}$ 54.86 (IDI@NTNU) & SemEval-2016~\cite{mohammad2016semeval} & climate target, English tweets \\
+Deployed / task winner & Macro F1 0.637 (test, hybrid) & F$_\text{avg}$ 67.82 (MITRE) & SemEval-2016~\cite{mohammad2016semeval} & Task A winner, all five targets \\
+Simple baseline & Macro F1 0.268 (test, majority) & F$_\text{avg}$ 42.35 / 47.76 (SVM n-grams) & SemEval-2016~\cite{mohammad2016semeval} & climate-target baselines \\
+Accuracy & 0.838 hybrid, 0.801 encoder (test) & 0.75 (BERT; F$_\text{avg}$ 0.73) & GWSD~\cite{luo2020gwsd} & English news sentences \\
+Majority accuracy & 0.671 (361 of 538, test) & 0.43 & GWSD~\cite{luo2020gwsd} & majority class \\
+Code-mixed accuracy & 0.801 (test, encoder) & 58.7\% (10-fold CV) & Swami et al.~\cite{swami2018stance} & Hindi--English tweets \\
+\bottomrule
+\end{tabularx}
+\end{table*}

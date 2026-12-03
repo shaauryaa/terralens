@@ -1,43 +1,52 @@
-\section{Related Work}
-Table~\ref{tab:related} compares the closest studies (figures quoted only where checked on the paper's page).
-
+\section{Related Work}\label{sec:related}
 \textbf{Stance detection.} SemEval-2016 Task~6~\cite{mohammad2016semeval} defined target-specific stance on tweets
-and evaluated it with Macro-averaged F1; K\"u\c{c}\"uk and Can~\cite{kucuk2020stance} survey the field.
-Hindi--English code-mixed stance was annotated on tweets about demonetisation~\cite{swami2018stance}.
+and evaluated it with Macro-averaged F1; K\"u\c{c}\"uk and Can~\cite{kucuk2020stance} survey the field. VAST
+extends stance to zero-shot topics~\cite{allaway2020vast}, and few-shot cross-lingual transfer of stance models
+has been studied with sentiment-based pre-training~\cite{hardalov2022fewshot}. Hindi--English code-mixed stance
+was annotated on tweets about demonetisation~\cite{swami2018stance}; GLUECoS~\cite{khanuja2020gluecos} shows that
+code-switched text remains hard for multilingual models.
 
-\textbf{Climate resources.} GWSD~\cite{luo2020gwsd} labels about 2K news sentences for stance on global warming.
-ClimateStance and ClimateReddit~\cite{vaid2022climatestance} provide climate stance labels on tweets and Reddit
-comments; ClimaConvo~\cite{shiwakoti2024climaconvo} annotates 15,309 English tweets for stance, hate speech and
-humour. Related climate tasks include contrarian-claim classification (CARDS)~\cite{coan2021cards} and claim
-verification (Climate-FEVER)~\cite{diggelmann2020climatefever}. All of these are in English.
+\textbf{Climate resources.} GWSD~\cite{luo2020gwsd} labels about 2K news sentences for stance on global warming;
+ClimateStance and ClimateReddit~\cite{vaid2022climatestance} label tweets and Reddit comments;
+ClimaConvo~\cite{shiwakoti2024climaconvo} annotates 15,309 tweets for stance, hate speech and humour. Related tasks
+are contrarian-claim classification~\cite{coan2021cards} and claim verification~\cite{diggelmann2020climatefever}.
+All are in English.
 
-\textbf{Encoders and LLMs.} BERT~\cite{devlin2019bert} and XLM-R~\cite{conneau2020xlmr} established pre-trained
-(multilingual) encoders; MuRIL~\cite{khanuja2021muril} and IndicBERT~v2~\cite{doddapaneni2023indicbert} target
-Indian languages, including transliterated text. ModernBERT~\cite{warner2025modernbert} modernised the encoder
-architecture and mmBERT~\cite{marone2025mmbert} trained it on text in over 1,800 languages. Open instruction LLMs
-such as Qwen3~\cite{qwen3} and Gemma~3~\cite{gemma3} can label stance by prompting~\cite{cruickshank2023prompting}
-or be fine-tuned with LoRA~\cite{hu2022lora} and QLoRA~\cite{dettmers2023qlora}.
+\textbf{Encoders and LLMs.} BERT~\cite{devlin2019bert} and XLM-R~\cite{conneau2020xlmr} established (multilingual)
+pre-trained encoders; MuRIL~\cite{khanuja2021muril} and IndicBERT~v2~\cite{doddapaneni2023indicbert} target Indian
+languages. ModernBERT~\cite{warner2025modernbert} modernised the architecture and mmBERT~\cite{marone2025mmbert}
+trained it on over 1,800 languages. LLMs such as Qwen3~\cite{qwen3} and Gemma~3~\cite{gemma3} label stance by
+prompting~\cite{cruickshank2023prompting} or are fine-tuned with LoRA~\cite{hu2022lora} and
+QLoRA~\cite{dettmers2023qlora}.
 
-\textbf{Transfer by translation.} IndicTrans2~\cite{gala2023indictrans2} translates English into all 22 scheduled
-Indian languages, which makes translated training data possible; whether it helps on noisy, romanised video
-comments is the question studied here.
+\textbf{Transfer by translation.} Translated text is a standard way to add training data in Natural Language
+Processing, from back-translation in machine translation~\cite{sennrich2016backtranslation} to cross-lingual
+transfer. IndicTrans2~\cite{gala2023indictrans2} translates English into all 22 scheduled Indian languages.
 
-\begin{table*}[t]
+\textbf{Research gap.} No prior study combines a climate target, Hindi or Bengali, romanised and code-mixed text,
+leakage-safe grouped evaluation and a deployed system (Table~\ref{tab:related}), and the value of translated
+English stance data for romanised video comments is unmeasured. TerraLens fills both gaps.
+
+\begin{table}[t]
 \centering
-\caption{Comparison with the closest prior work}
+\caption{Capabilities of the closest prior work (``--'': not reported)}
 \label{tab:related}
 \footnotesize
-\begin{tabularx}{\textwidth}{@{}l l Y Y l Y@{}}
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}lclccccc@{}}
 \toprule
-Study & Year & Key concept & Data / language & Reported result & Gap addressed by TerraLens \\
+Study & Year & Data & Clim. & Hi/Bn & Rom./CM & Grp. & Dep. \\
 \midrule
-Mohammad et al.~\cite{mohammad2016semeval} & 2016 & Target-claim stance, Favour/Against/None & English tweets, 5 targets & best Macro-F 67.82 (Task A) & Indic video comments, one climate claim \\
-Swami et al.~\cite{swami2018stance} & 2018 & Code-mixed stance corpus & 3,545 Hindi--English tweets & -- & Climate target; Bengali; video comments \\
-Luo et al.~\cite{luo2020gwsd} & 2020 & Stance in media on global warming (GWSD) & $\sim$2K English news sentences & 75\% accuracy (BERT) & Hindi/Bengali; used as translated source \\
-Vaid et al.~\cite{vaid2022climatestance} & 2022 & ClimateStance, ClimateReddit & English tweets, Reddit & -- & Hindi/Bengali; gold set checks LLM labels \\
-Shiwakoti et al.~\cite{shiwakoti2024climaconvo} & 2024 & ClimaConvo: stance, hate, humour & 15,309 English tweets & -- & Romanised and code-mixed Indic text \\
-Cruickshank and Ng~\cite{cruickshank2023prompting} & 2023 & Prompting and fine-tuning open LLMs for stance & 6 English Twitter sets & -- & Prompted LLMs as CV baselines; QLoRA classifier \\
-\textbf{TerraLens} & 2026 & Video-grouped CV, translation recipes, prior-robust selection & 3,825 Hindi/Bengali YouTube comments & \begin{tabular}[t]{@{}l@{}}CV 0.716 (folds 0--2, not hosted)\\test 0.563 (hosted)\end{tabular} & -- \\
+Mohammad~\cite{mohammad2016semeval} & 2016 & En tweets & Yes & No & No & -- & -- \\
+Swami~\cite{swami2018stance} & 2018 & Hi--En tweets & No & Yes & Yes & -- & -- \\
+Luo~\cite{luo2020gwsd} & 2020 & En news & Yes & No & No & -- & -- \\
+Vaid~\cite{vaid2022climatestance} & 2022 & En tweets, Reddit & Yes & No & No & -- & -- \\
+Shiwakoti~\cite{shiwakoti2024climaconvo} & 2024 & En tweets & Yes & No & No & -- & -- \\
+Cruickshank~\cite{cruickshank2023prompting} & 2023 & En tweets (6 sets) & -- & No & No & -- & -- \\
+\textbf{TerraLens} & 2026 & Hi/Bn YouTube & Yes & Yes & Yes & Yes & Yes \\
+\midrule
+\multicolumn{8}{@{}p{0.97\columnwidth}@{}}{Clim.: climate target; Rom./CM: romanised or code-mixed; Grp.: grouped
+(leakage-safe) evaluation; Dep.: deployed.} \\
 \bottomrule
-\end{tabularx}
-\end{table*}
+\end{tabular}
+\end{table}
