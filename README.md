@@ -87,10 +87,11 @@ fold 3 of 5) and is reported as a negative result.
 
 ## 2. Hosted demo
 
-Web app and API (Hugging Face Docker Space): **URL pending** (the Space is not uploaded yet). The page
+Web app and API (Azure Container Apps): **https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io**. The page
 classifies one comment (label, probabilities, influential words) or predicts a whole `input.csv` and returns
-`output_11.csv`, using the same code as the command below. The API is documented at `/docs` on the Space; build and
-deployment steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+`output_11.csv`, using the same code as the command below. The API is documented at
+[`/docs`](https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io/docs); build and deployment steps are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (section "Azure Container Apps").
 
 ## 3. Quick start: predict on `input.csv`
 

@@ -1,10 +1,13 @@
 # Deployment: hosted web app and API
 
-TerraLens is hosted as a **Hugging Face Docker Space** (free CPU basic: 2 vCPU, 16 GB RAM). The Space runs one
-FastAPI app (`deploy/space/app/main.py`) that serves both
+TerraLens is hosted on **Azure Container Apps**: https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io
+(see "Azure Container Apps" below). The container is the folder built by `scripts/build_space.py`, first written for a
+Hugging Face Docker Space (free CPU basic: 2 vCPU, 16 GB RAM); Hugging Face Docker Spaces now need a PRO account, so
+the Space steps below are kept for reference only. The container runs one FastAPI app (`deploy/space/app/main.py`)
+that serves both
 
 - a web page (`/`): classify one comment with probabilities and influential words, or upload `input.csv` / `.xlsx`
-  and download `output_<group id>.csv`; and
+  and download `output_11.csv` (the page always sends group 11; the API's `group_id` defaults to 11); and
 - a REST API, documented at `/docs`:
   - `GET /api/health`: `status` is `loading`, `ok` or `error`; `ready` is true only once the model is loaded;
     also the model name and the device (`cpu` or `cuda`).
@@ -30,7 +33,7 @@ checks (header `Id,label`, every Id in input order including duplicates and odd 
 The model weights live in a separate Hub model repo; the Space loads them at startup from the Space variable
 `TERRALENS_MODEL` (one repo id, or several comma-separated for an ensemble). No secrets are stored in the Space.
 
-## Steps (in order)
+## Hugging Face Space steps (reference only: Docker Spaces now need PRO)
 
 The hosted model is `outputs/models/cv_mmbert_r5` (mmBERT-base, recipe R5, seed 42, trained on all labelled data by
 the Kaggle job `final-mmbert-r5`; card in `model_card.json`). Replace `USER` below with the Hugging Face user name.
@@ -72,10 +75,86 @@ The same Space folder was run locally before upload (`uvicorn` from `outputs/spa
 `outputs/models/cv_mmbert_r5`, 2 threads, LLM off) and `check_space.py --url http://127.0.0.1:7860 --limit 100
 --local-model outputs/models/cv_mmbert_r5` passed with 0 label differences.
 
+## Azure Container Apps
+
+The hosted app runs on the Azure for Students subscription (resource group `terralens-rg`, app `terralens`,
+environment `terralens-env`, Consumption profile, 2 vCPU and 4 GiB, exactly one replica so it never sleeps). The model
+is downloaded at start-up from the public Hub repo `shaauryaa/terralens-mmbert-r5`; no key is stored in the image.
+`az` is the Azure CLI (on Windows, if it is not on PATH:
+`"C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd"`).
+
+1. Log in and prepare the subscription (once):
+   ```
+   az login
+   az account show
+   az provider register --namespace Microsoft.App --wait
+   az provider register --namespace Microsoft.OperationalInsights --wait
+   az provider register --namespace Microsoft.ContainerRegistry --wait
+   az extension add --name containerapp --upgrade
+   ```
+2. Region. The student subscription has an "Allowed resource deployment regions" policy (koreacentral, eastasia,
+   uaenorth, malaysiawest, indiasouthcentral when this was set up; check with
+   `az policy assignment list --query "[].parameters.listOfAllowedLocations.value"`). Central India is refused and
+   Container Apps is not offered in India South Central, so the app runs in **uaenorth**, the nearest allowed region
+   with Container Apps. The resource group itself was created in centralindia (it only holds metadata):
+   ```
+   az group create --name terralens-rg --location centralindia
+   ```
+3. Build the folder: `python scripts/build_space.py --out outputs/space`.
+4. Create the environment, Log Analytics workspace and registry with
+   `az containerapp up --name terralens --resource-group terralens-rg --location uaenorth --source outputs/space
+   --ingress external --target-port 7860 --env-vars TERRALENS_MODEL=shaauryaa/terralens-mmbert-r5 TERRALENS_THREADS=2`.
+   On this subscription the cloud build then stops with `TasksOperationsNotAllowed` (ACR Tasks are not allowed), but
+   the environment `terralens-env` and the Basic registry it created are kept. Build and push the image locally
+   instead (Docker Desktop running; `REGISTRY` is the registry name from `az acr list -g terralens-rg -o table`):
+   ```
+   docker build --platform linux/amd64 -t REGISTRY.azurecr.io/terralens:v1 outputs/space
+   az acr login --name REGISTRY
+   docker push REGISTRY.azurecr.io/terralens:v1
+   ```
+5. Create the app from the image. The environment is an "express" environment, which does not accept managed-identity
+   registry login, so the registry's admin user is passed (read into shell variables, never printed). PowerShell:
+   ```
+   $u = az acr credential show -n REGISTRY --query username -o tsv
+   $p = az acr credential show -n REGISTRY --query "passwords[0].value" -o tsv
+   az containerapp create --name terralens --resource-group terralens-rg --environment terralens-env `
+       --image REGISTRY.azurecr.io/terralens:v1 --registry-server REGISTRY.azurecr.io `
+       --registry-username $u --registry-password $p --ingress external --target-port 7860 `
+       --env-vars TERRALENS_MODEL=shaauryaa/terralens-mmbert-r5 TERRALENS_THREADS=2 `
+       --cpu 2 --memory 4Gi --min-replicas 1 --max-replicas 1
+   ```
+   To change size or scale later:
+   `az containerapp update -n terralens -g terralens-rg --cpu 2 --memory 4Gi --min-replicas 1 --max-replicas 1`.
+6. URL and check:
+   ```
+   az containerapp show -n terralens -g terralens-rg --query properties.configuration.ingress.fqdn -o tsv
+   python scripts/check_space.py --url https://<fqdn> --input outputs/mock/input.csv \
+       --local-model outputs/models/cv_mmbert_r5 --out-dir outputs/space_check_azure
+   ```
+   Wait until `https://<fqdn>/api/health` shows `"ready": true` first (the model loads in about half a minute).
+7. Optional, the LLM vote. The keys are stored as Container Apps secrets and passed as environment variables; type
+   them yourself, never commit or log them:
+   ```
+   az containerapp secret set -n terralens -g terralens-rg --secrets gemini-key=PASTE_GEMINI_KEY groq-key=PASTE_GROQ_KEY
+   az containerapp update -n terralens -g terralens-rg --set-env-vars GEMINI_API_KEY=secretref:gemini-key GROQ_API_KEY=secretref:groq-key
+   ```
+   With the vote on, `/api/health` shows `"llm": "available"`, and `check_space.py` reports label differences by design.
+8. Updating the code: rebuild the folder, build and push a new tag (`:v2`), then
+   `az containerapp update -n terralens -g terralens-rg --image REGISTRY.azurecr.io/terralens:v2`.
+
+**Cost** (Azure list prices, estimated, not billed figures). One always-on replica of 2 vCPU and 4 GiB on the
+Consumption plan is billed every second it runs, at a lower rate while idle; after the monthly free grant
+(180,000 vCPU-seconds, 360,000 GiB-seconds) this is roughly 45 USD a month mostly idle and up to about 150 USD a month
+if it were busy all the time, plus about 5 USD a month for the Basic registry and a little for Log Analytics. Against
+the 100 USD student credit, scale to zero when the app is not needed
+(`az containerapp update -n terralens -g terralens-rg --min-replicas 0`; the first request then waits for a cold
+start and the model download) and delete everything after the course with `az group delete -n terralens-rg`.
+
 ## Before the presentation
 
-Free Spaces sleep after a period without visits. Open the Space and run `check_space.py` **at least one hour before**
-the presentation; the script waits up to 10 minutes for a sleeping Space to start.
+The Azure app keeps one replica running, so it does not sleep; run `check_space.py --url https://<fqdn>` before the
+presentation anyway. If it was scaled to zero, set `--min-replicas 1` again **at least one hour before**. (A free
+Hugging Face Space would sleep after a period without visits; the script waits up to 10 minutes for it to start.)
 
 ## Local run (no Docker)
 
