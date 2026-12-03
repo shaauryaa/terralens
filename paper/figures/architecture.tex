@@ -65,8 +65,12 @@
 \node[head] (SM2) at (18.55,-1.6) {\code{SM}\\ Softmax};
 \node[head, text width=3.6cm] (LP) at (17.45,5.6) {\code{LP}\\ Label parsing\\ \detail{generated label to\\ one-hot probabilities}};
 
-\node[prep, text width=1.9cm] (EN) at (21.4,0.3) {\code{EN}\\ Ensemble\\ \detail{(optional)\\ probability\\ averaging}};
-\node[data] (OUT) at (24.5,0.3) {\code{OUT}\\ Stance label\\ \detail{Favour, Against or None;\\ output\_11.csv with\\ Ids in input order}};
+% hosted LLM vote (deployed web app, file predictions only)
+\node[model, text width=1.95cm, minimum height=1.0cm] (LV) at (21.35,2.2) {\code{LV}\\ LLM vote\\ \detail{(Gemini, Groq\\ fallback)}};
+\node[head, text width=2.9cm] (HV) at (24.55,2.2) {\code{HV}\\ Hybrid vote\\ \detail{0.7 $\times$ mmBERT probs\\ + 0.3 $\times$ one-hot\\ LLM label}};
+
+\node[prep, text width=1.9cm] (EN) at (28.3,-0.75) {\code{EN}\\ Ensemble\\ \detail{(optional)\\ probability\\ averaging}};
+\node[data] (OUT) at (28.3,2.2) {\code{OUT}\\ Stance label\\ \detail{Favour, Against or None;\\ output\_11.csv with\\ Ids in input order}};
 
 \draw[flow] (IN) -- (PP);
 \draw[flow] (PP) -- (PF);
@@ -77,25 +81,31 @@
 \draw[flow] (CH1) -- (SM1);
 \draw[flow] (QB) -- (CH2);
 \draw[flow] (CH2) -- (SM2);
-\draw[flow] (SM1.east) -- ++(0.55,0) |- (EN.west);
-\draw[flow] (SM2.east) -- ++(0.55,0) |- (EN.west);
+\draw[flow] (SM1) -- (LV);
+\draw[flow] (LV) -- (HV);
+\draw[flow] (HV) -- (OUT);
+\draw[flow] (SM1.east) -- ++(0.45,0) |- (EN.west);
+\draw[flow] (SM2.east) -- ++(0.45,0) |- (EN.west);
 \draw[flow] (TK.east) -- ++(0.6,0) |- (PL.west);
 \draw[flow] (PL) -- (LP);
-\coordinate (J) at ($(SM1.east)+(0.55,0)$);
-\draw[flow] (LP.east) -- (LP.east -| J) |- (EN.west);
+\coordinate (J) at ($(OUT.east)+(0.5,0)$);
+\draw[flow] (LP.east) -- (LP.east -| J) |- (EN.east);
 \draw[flow] (EN) -- (OUT);
 
 % sub-system groups
 \begin{scope}[on background layer]
   \node[group, fit=(PP)(PF)(TK)] (gPre) {};
-  \node[group, fit=(ENC)(SM1)] (gEnc) {};
+  \node[group, densely dotted, rounded corners=4pt, inner sep=4pt, fit=(LV)(HV)] (gLV) {};
+  \node[font=\scriptsize\itshape, anchor=north, inner sep=2pt] (nLV) at (gLV.south)
+    {file predictions only; model alone if no key};
+  \node[group, fit=(ENC)(SM1)(gLV)(nLV)] (gEnc) {};
   \node[group, fit=(QB)(LA)(SM2)] (gQl) {};
   \node[group, fit=(PL)(LP)] (gLLM) {};
 \end{scope}
-\node[glabel] at (gLLM.north west) {Prompted-LLM path (Qwen3-8B; enters EN only if selected by CV)};
+\node[glabel] at (gLLM.north west) {Prompted-LLM experiment (Qwen3-8B, CV only, not deployed)};
 \node[glabel] at (gPre.north west) {Preprocessing};
-\node[glabel] at (gEnc.north west) {Encoder path (mmBERT)};
-\node[glabel] at (gQl.north west) {QLoRA path (Qwen3-4B)};
+\node[glabel] at (gEnc.north west) {Encoder path (mmBERT) with hosted LLM vote};
+\node[glabel] at (gQl.north west) {QLoRA experiment (not deployed)};
 
 % deployed-system marker
 \ifdefstring{\TLdeployed}{mmbert}{%
@@ -167,6 +177,7 @@
   CH  & 3-way classification head         & CW  & Class-weighted loss \\
   SM  & Softmax                           & CV  & 5-fold video-grouped CV \\
   EN  & Ensemble (probability averaging)  & FF  & Final fit on all labelled data \\
+  LV  & LLM vote (Gemini, Groq fallback)  & HV  & Hybrid vote (0.7 mmBERT + 0.3 LLM) \\
   \end{tabular}};
 
 % block-type key

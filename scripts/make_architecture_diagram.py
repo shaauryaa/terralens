@@ -3,6 +3,10 @@
 Source: paper/figures/architecture.tex (standalone TikZ; the paper uses the same file).
 Output: docs/figures/architecture.pdf and docs/figures/architecture.png (300 dpi, rendered with pymupdf).
 
+The deployed box holds the mmBERT path and the hosted LLM vote (LV: Gemini, Groq fallback; HV: 0.7 x mmBERT
+probabilities + 0.3 x one-hot LLM label, file predictions only). The build stops if a block code in BLOCK_CODES is
+missing from the source, so the figure and its legend stay complete.
+
 The deployed-system marker is the macro ``\\TLdeployed`` at the top of the TikZ file (pending, mmbert, qlora or
 ensemble). ``--deployed`` overrides it for one build without editing the source; to change it for good (and for the
 paper), edit the ``\\providecommand{\\TLdeployed}{...}`` line.
@@ -31,6 +35,8 @@ OUT_DIR = ROOT / "docs" / "figures"
 DPI = 300
 SEED = 42  # no randomness here; kept for the project convention
 DEPLOYED_CHOICES = ("pending", "mmbert", "qlora", "ensemble")
+BLOCK_CODES = ("IN", "PP", "PF", "TK", "ENC", "QB", "LA", "CH", "SM", "LV", "HV", "EN", "OUT",
+               "SA", "SB", "SC", "SD", "RS", "CW", "CV", "FF", "PL", "LP", "L1", "L2", "AD")
 MARKER_RE = re.compile(r"\\providecommand\{\\TLdeployed\}\{([a-z]*)\}")
 
 
@@ -40,6 +46,13 @@ def deployed_value(tex: str) -> str:
     if not m:
         raise ValueError("no \\providecommand{\\TLdeployed}{...} line in the TikZ source")
     return m.group(1)
+
+
+def missing_codes(tex: str) -> list[str]:
+    """Block codes from BLOCK_CODES that have no box (\\code{..}) or no legend row in the TikZ source."""
+    legend = tex.split("Legend", 1)[-1]
+    return [c for c in BLOCK_CODES
+            if "\\code{%s}" % c not in tex or not re.search(r"^\s*%s\s*&|&\s*%s\s*&" % (c, c), legend, re.M)]
 
 
 def set_deployed(tex: str, value: str) -> str:
@@ -98,6 +111,10 @@ def main(argv: list[str] | None = None) -> int:
     tex = args.source.read_text(encoding="utf-8")
     if args.deployed:
         tex = set_deployed(tex, args.deployed)
+    missing = missing_codes(tex)
+    if missing:
+        print(f"block codes without a box or legend row: {', '.join(missing)}", file=sys.stderr)
+        return 1
     engine = find_engine()
     print(f"source: {args.source}  deployed marker: {deployed_value(tex)}")
     print(f"engine: {' '.join(engine) if engine else 'NONE FOUND'}")
