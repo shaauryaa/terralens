@@ -12,6 +12,8 @@ Usage:
     python scripts/check_space.py --url http://127.0.0.1:7860 --input outputs/mock/input.csv \
         --local-model outputs/models/cv_mmbert_r0_safetynet
     python scripts/check_space.py --url http://127.0.0.1:7860 --limit 20      # only the first 20 rows
+    python scripts/check_space.py --url https://<app> --local-model USER/terralens-mmbert-r5 \\
+        --out-dir outputs/space_check_azure --results-json results/hosted_check_azure.json
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_space import space_url  # noqa: E402
+
+SEED = 42  # no randomness here; kept for the project convention
 
 EXAMPLE = "हर साल गर्मी बढ़ रही है, जलवायु परिवर्तन को अब गंभीरता से लेना होगा।"
 
@@ -61,6 +65,30 @@ def subset_input(path: Path, limit: int | None, work: Path) -> Path:
     return out
 
 
+def results_record(report: dict, experiment_id: str, timestamp: str, source: str) -> dict:
+    """The check report as a results/ file: experiment id, timestamp and the hosted timing of the file job."""
+    health, summary = report.get("health") or {}, report.get("summary") or {}
+    return {
+        "experiment_id": experiment_id,
+        "timestamp": timestamp,
+        "seed": SEED,
+        "source": source,
+        "base_url": report.get("base_url"),
+        "input": report.get("input"),
+        "model": health.get("model"),
+        "cpu_threads": health.get("cpu_threads"),
+        "llm": health.get("llm"),
+        "rows": summary.get("rows"),
+        "predict_file_seconds": report.get("predict_file_seconds"),
+        "server_seconds": summary.get("seconds"),
+        "classify_seconds": report.get("classify_seconds"),
+        "model_load_seconds": health.get("load_seconds"),
+        "checks_passed": bool(summary.get("checks_passed")) and not report.get("problems"),
+        "label_differences_vs_local": report.get("label_differences_vs_local"),
+        "report": report,
+    }
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
@@ -72,6 +100,8 @@ def main(argv=None) -> int:
     ap.add_argument("--local-model", help="model folder or Hub id: also predict locally and compare labels")
     ap.add_argument("--limit", type=int, help="send only the first N rows")
     ap.add_argument("--wait", type=int, default=600, help="seconds to wait for a sleeping Space (default 600)")
+    ap.add_argument("--results-json", type=Path,
+                    help="also write the hosted timing as a results file, e.g. results/hosted_check_azure.json")
     args = ap.parse_args(argv)
 
     import httpx
@@ -151,6 +181,12 @@ def main(argv=None) -> int:
         ok &= diff == 0
     (out_dir / "check_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Report: {out_dir / 'check_report.json'}")
+    if args.results_json:
+        rec = results_record(report, args.results_json.stem, time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                             str(out_dir / "check_report.json"))
+        args.results_json.parent.mkdir(parents=True, exist_ok=True)
+        args.results_json.write_text(json.dumps(rec, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"Results file: {args.results_json}")
     return 0 if ok else 1
 
 

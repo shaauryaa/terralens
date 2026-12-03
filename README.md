@@ -9,8 +9,41 @@ neutral facts, questions, spam). The project builds a video-grouped dataset of 3
 videos, labelled by two LLM annotators with an LLM adjudicator under a written 10-rule guideline, adds English stance
 data machine-translated into Hindi and Bengali, and compares multilingual encoders (mmBERT) and a QLoRA-tuned LLM
 (Qwen3-4B) by 5-fold video-grouped cross-validation. The primary metric is **Macro F1**; **Against F1** is always
-reported next to it because Against is rare (100 of 3,825 comments). The test split is scored once, for the
-selected system. Every number in this README comes from a file in `results/`.
+reported next to it because Against is rare (100 of 3,825 comments). The test split is scored once per final
+configuration and never used for selection. Every number in this README comes from a file in `results/`.
+
+## Submission checklist
+
+| # | Item | Where |
+|---|---|---|
+| 1 | Hosted model | Web app: <https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io>; API documentation: [`/docs`](https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io/docs); see [Final system](#final-system) and [Hosted demo](#2-hosted-demo) |
+| 2-4 | `input.csv` (`Id,text`) in, `output_11.csv` (`Id,label`) out, every Id kept in the input order | Command line: [Quick start](#3-quick-start-predict-on-inputcsv); web page: "Predict a file" on the [hosted app](https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io) |
+| 5 | Repository structure, code, training scripts, configuration, dependencies, run instructions | [Repository map](#7-repository-map); code: [src/terralens/](src/terralens/), [scripts/](scripts/); training: [Reproduce training](#5-reproduce-training), [docs/TRAINING.md](docs/TRAINING.md); configuration: [configs/](configs/); dependencies: [requirements.txt](requirements.txt), [requirements-gpu.txt](requirements-gpu.txt), [pyproject.toml](pyproject.toml); run: [Quick start](#3-quick-start-predict-on-inputcsv), [DEMO.md](DEMO.md) |
+| 6 | Architecture diagram | [docs/figures/architecture.png](docs/figures/architecture.png) ([Architecture](#6-architecture); source [paper/figures/architecture.tex](paper/figures/architecture.tex)) |
+| 7 | Paper (IEEE conference format, 6 pages) | [paper/TerraLens_paper.pdf](paper/TerraLens_paper.pdf) (source [paper/main.tex](paper/main.tex)) |
+| 9 | Dataset creation | [Dataset creation](#dataset-creation); paper Section III-A "Creation" |
+| 10 | Annotation scheme | [Annotation scheme](#annotation-scheme); [annotation/guidelines.md](annotation/guidelines.md); paper Section III-B "Annotation scheme" |
+| 11 | Dataset statistics | [Dataset statistics](#dataset-statistics); [reports/dataset_stats.md](reports/dataset_stats.md); paper Section III-C "Statistics" |
+| 12 | External data | [External data](#external-data); [Citations of external data](#8-citations-of-external-data); paper Section III-D "Use of external data" |
+
+## Final system
+
+- **Hosted model:** mmBERT-base fine-tuned with data recipe R5 (seed 42) on all 3,825 labelled YouTube comments
+  plus 6,791 recipe rows (`results/final_fit_cv_mmbert_r5.json`). Weights on the Hugging Face Hub:
+  <https://huggingface.co/shaauryaa/terralens-mmbert-r5>.
+- **LLM vote:** for file predictions the server asks an LLM for a label (Gemini gemini-3.5-flash-lite; Groq
+  openai/gpt-oss-120b as the fallback) and combines it as 0.7 × model probabilities + 0.3 × one-hot LLM label.
+  The rule was fixed before the test check, not tuned. Single-comment classification uses the model alone; with no
+  API key on the server, or for rows the LLM does not answer, file predictions use the model alone too.
+- **Test check** (538 test comments, model trained on train + val, scored once): Macro F1 **0.563** for the model
+  alone (`results/final_test_check.json`) and **0.637** with the Gemini vote (`results/hybrid_test_check.json`).
+  The second number is optimistic: gemini-3.5-flash-lite also helped annotate the gold labels.
+- **Hosted speed:** 1,000 rows (the adversarial mock file) in 49.6 s from upload to download on Azure Container Apps
+  with 2 vCPU, model alone (no LLM key configured during the check), all output checks passed and 0 labels
+  different from a local run (`results/hosted_check_azure.json`). The LLM vote adds API time that was not
+  measured on the hosted app.
+- The CV-selected mmBERT + QLoRA ensemble (0.716 Macro F1 on folds 0-2) is not hosted: Qwen3-4B on a 2-vCPU CPU
+  host is estimated at about 141 minutes per 1,000 comments (see [Results](#1-results)).
 
 ## 1. Results
 
@@ -65,13 +98,13 @@ Selected system: `ens_mmbert_qlora_nested`.
 | E3 | mmBERT + B + romanised + synthetic | 0.674 | 0.561 [0.504, 0.626] | 0.143 |
 | E4 | QLoRA Qwen3-4B | 0.687 | 0.678 [0.598, 0.742] | 0.419 |
 
-**Delivery checks** on the adversarial 1,000-row mock file (odd and duplicated Ids, empty comments; `scripts/check_delivery.py`). Timings are LOCAL laptop CPU timings with the model already loaded, not the hosted app; 2 CPU threads mimic the free Space (2 vCPU). No accuracy is shown: the mock comments can be in the model's training data.
+**Delivery checks** on the adversarial 1,000-row mock file (odd and duplicated Ids, empty comments; `scripts/check_delivery.py`). Command-line and web-app timings are LOCAL laptop CPU timings with the model already loaded; 2 CPU threads mimic a 2-vCPU host. The hosted column is the deployed web app (2 vCPU, LLM vote not configured): upload, file job and download of the same file, timed from the client (`scripts/check_space.py`, `results/hosted_check_azure.json`; 0 labels differ from the local run). No accuracy is shown: the mock comments can be in the model's training data.
 
 | Model | CPU threads | Rows | Ids kept exactly, in order (O6) | Web app file = command-line file | Command line, local CPU | Web app file job, local CPU | Hosted app (O7) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `outputs/models/cv_mmbert_r0_safetynet` | 8 | 1000 | 100.0% (yes) | yes | 62.4 s | 63.2 s | not measured yet |
-| `outputs/models/cv_mmbert_r0_safetynet` | 2 | 1000 | 100.0% (yes) | yes | 151.6 s | 147.5 s | not measured yet |
-| `outputs/models/cv_mmbert_r5` | 2 | 1000 | 100.0% (yes) | yes | 181.4 s | 182.3 s | not measured yet |
+| `outputs/models/cv_mmbert_r0_safetynet` | 8 | 1000 | 100.0% (yes) | yes | 62.4 s | 63.2 s | not measured |
+| `outputs/models/cv_mmbert_r0_safetynet` | 2 | 1000 | 100.0% (yes) | yes | 151.6 s | 147.5 s | not measured |
+| `outputs/models/cv_mmbert_r5` | 2 | 1000 | 100.0% (yes) | yes | 181.4 s | 182.3 s | 49.61 s |
 
 <!-- results:end -->
 
@@ -89,7 +122,8 @@ fold 3 of 5) and is reported as a negative result.
 
 Web app and API (Azure Container Apps): **https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io**. The page
 classifies one comment (label, probabilities, influential words) or predicts a whole `input.csv` and returns
-`output_11.csv`, using the same code as the command below. The API is documented at
+`output_11.csv`, using the same code as the command below plus the optional LLM vote for files (see
+[Final system](#final-system)). The API is documented at
 [`/docs`](https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io/docs); build and deployment steps are in
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (section "Azure Container Apps").
 
@@ -99,19 +133,40 @@ classifies one comment (label, probabilities, influential words) or predicts a w
 python -m venv .venv && source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt && pip install -e .
-python -m terralens.predict --input input.csv --model outputs/models/<model> --group-id 11 --out-dir .
+python -m terralens.predict --input input.csv --model shaauryaa/terralens-mmbert-r5 --group-id 11 --out-dir .
 ```
 
-`input.csv` needs the columns `Id` and `text`. The command writes `output_11.csv` with the columns `Id,label`: one
+The default `--model` above is the hosted model on the Hugging Face Hub, downloaded on first use, so no training is
+needed. `input.csv` needs the columns `Id` and `text`. The command writes `output_11.csv` with the columns `Id,label`: one
 row per input row, in the input order, with every Id exactly as given (leading zeros, long numbers and text Ids are
 kept) and labels `Favour` / `Against` / `None`. It re-reads the file, checks row count, Id sequence and labels, and
 deletes it if any check fails. `--model` takes a saved model folder or a Hugging Face Hub repo id; repeat it for an
 ensemble. `--text "<comment>"` classifies one comment. A 20-row example runs with the [demo](DEMO.md):
 `python scripts/demo.py` (no GPU, no API keys).
 
+The command line uses the model alone: it has no LLM-vote option. The LLM vote (see [Final system](#final-system))
+runs only in the web app and API file predictions, and only when the server has a `GEMINI_API_KEY` or
+`GROQ_API_KEY`.
+
 ## 4. Dataset
 
 Full documentation: [data/DATASHEET.md](data/DATASHEET.md). Labels without comment text: [data/release/](data/release/).
+
+### Dataset creation
+
+- **Source A (real comments)** was collected through the official YouTube Data API v3 from 64 Hindi and Bengali
+  climate videos; no Source A comment is generated. Cleaning removed empty (10), emoji-only (354), English
+  (1,264), other-language (493), too-short (236), exact-duplicate (60) and near-duplicate (9) comments
+  (`results/comment_cleaning.json`, `scripts/merge_and_dedup.py`). No author names or channel identifiers are
+  stored; handles become `@user`. Only Source A is used for validation and test.
+- **Sources B, C and D** are training-only: English stance data translated with IndicTrans2 (B, see
+  [External data](#external-data)), rule-based romanised copies (C) and Gemini-generated hard comments kept where two
+  LLM labellers agree (D). Every B, C and D row was compared with all held-out comments before training.
+
+### Dataset statistics
+
+Statistics report with figures: [reports/dataset_stats.md](reports/dataset_stats.md) (made by
+`scripts/dataset_stats.py`).
 
 | Source | What it is | Rows | Favour / Against / None | Used for |
 |---|---|---:|---|---|
@@ -123,12 +178,18 @@ Full documentation: [data/DATASHEET.md](data/DATASHEET.md). Labels without comme
 
 - **Splits.** Grouped by video: train 2,765 comments (43 videos), validation 522 (11), test 538 (10). Cross-validation
   uses 5 video-grouped folds of train + validation; test is never used for selection.
-- **Annotation scheme.** Claude Sonnet and gemini-3.5-flash-lite label every comment with the guideline
-  ([annotation/guidelines.md](annotation/guidelines.md)); gpt-oss-120b adjudicates their 435 disagreements; the 31
-  three-way splits are dropped. Cohen's kappa between the two annotators is 0.7173 (Hindi 0.6994, Bengali 0.735).
-  On 303 human-labelled English ClimateStance comments the annotators reach Macro F1 0.608 to 0.641. No annotator
-  model is reported as a baseline.
-- **External data and cross-lingual augmentation by translation.** As the course instructor suggested, English
+
+### Annotation scheme
+
+Claude Sonnet and gemini-3.5-flash-lite label every comment with the guideline
+([annotation/guidelines.md](annotation/guidelines.md); prompts in [annotation/prompts/](annotation/prompts/));
+gpt-oss-120b adjudicates their 435 disagreements; the 31 three-way splits are dropped. Cohen's kappa between the two
+annotators is 0.7173 (Hindi 0.6994, Bengali 0.735). On 303 human-labelled English ClimateStance comments the
+annotators reach Macro F1 0.608 to 0.641. No annotator model is reported as a baseline.
+
+### External data
+
+- **Cross-lingual augmentation by translation.** As the course instructor suggested, English
   climate stance datasets (Kaggle Twitter Climate Change Sentiment, GWSD, ClimateStance, SemEval-2016 Task 6) were
   translated into Hindi and Bengali with IndicTrans2 (Source B), checked against every held-out set for near
   duplicates (0 dropped), and enter training only through the data recipes R1 to R5, which cross-validation compares

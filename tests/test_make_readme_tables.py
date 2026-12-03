@@ -86,4 +86,25 @@ def test_delivery_rows(tmp_path):
             "cli": {"rows_in": 1000, "seconds": 120.5},
             "app_local": {"seconds": 118.2, "identical_to_cli_file": True}})
     block = mrt.build_block(tmp_path)
-    assert "| `outputs/models/m` | 2 | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | not measured yet |" in block
+    assert "| `outputs/models/m` | 2 | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | not measured |" in block
+
+
+def test_hosted_check_fills_matching_row_only(tmp_path):
+    for name, threads in (("m", 2), ("m", 8)):
+        _write(tmp_path / f"delivery_check_{name}_{threads}.json",
+               {"config": {"model": f"outputs/models/{name}", "cpu_threads": threads}, "o6_met": True,
+                "o6_ids_preserved_pct": 100.0, "cli": {"rows_in": 1000, "seconds": 120.5},
+                "app_local": {"seconds": 118.2, "identical_to_cli_file": True}})
+    _write(tmp_path / "hosted_check_azure.json",
+           {"experiment_id": "hosted_check_azure", "model": "m", "cpu_threads": 2, "llm": "not configured",
+            "predict_file_seconds": 49.61, "checks_passed": True, "label_differences_vs_local": 0})
+    block = mrt.build_block(tmp_path)
+    assert "| `outputs/models/m` | 2 | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | 49.61 s |" in block
+    assert "| `outputs/models/m` | 8 | 1000 | 100.0% (yes) | yes | 120.5 s | 118.2 s | not measured |" in block
+    assert "`results/hosted_check_azure.json`" in block and "LLM vote not configured" in block
+
+
+def test_failed_hosted_check_is_ignored(tmp_path):
+    _write(tmp_path / "hosted_check_x.json", {"model": "m", "cpu_threads": 2, "predict_file_seconds": 5.0,
+                                               "checks_passed": False})
+    assert mrt.hosted_checks(tmp_path) == []

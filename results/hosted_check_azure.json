@@ -1,0 +1,67 @@
+{
+  "experiment_id": "hosted_check_azure",
+  "timestamp": "2026-12-03T06:09:24+05:30",
+  "seed": 42,
+  "source": "outputs/space_check_azure/check_report.json",
+  "base_url": "https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io",
+  "input": "outputs/mock/input.csv",
+  "model": "cv_mmbert_r5",
+  "cpu_threads": 2,
+  "llm": "not configured",
+  "rows": 1000,
+  "predict_file_seconds": 49.61,
+  "server_seconds": 46.95,
+  "classify_seconds": 0.7,
+  "model_load_seconds": 30.4,
+  "checks_passed": true,
+  "label_differences_vs_local": 0,
+  "report": {
+    "base_url": "https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io",
+    "input": "outputs/mock/input.csv",
+    "limit": null,
+    "health": {
+      "status": "ok",
+      "ready": true,
+      "model": "cv_mmbert_r5",
+      "device": "cpu",
+      "cpu_threads": 2,
+      "version": "0.1.0",
+      "labels": [
+        "Favour",
+        "Against",
+        "None"
+      ],
+      "max_rows": 5000,
+      "sync_max_rows": 50,
+      "load_seconds": 30.4,
+      "error": null,
+      "has_figure": true,
+      "llm": "not configured",
+      "llm_providers": []
+    },
+    "health_seconds": 0.23,
+    "classify_seconds": 0.7,
+    "predict_file_seconds": 49.61,
+    "summary": {
+      "file": "output_11.csv",
+      "rows": 1000,
+      "seconds": 46.95,
+      "rows_per_second": 21.3,
+      "label_counts": {
+        "Favour": 276,
+        "Against": 38,
+        "None": 686
+      },
+      "duplicate_id_count": 4,
+      "warnings": [
+        "4 duplicate Ids; every row was kept",
+        "5 rows with empty text were labelled None"
+      ],
+      "checks_passed": true,
+      "model": "cv_mmbert_r5",
+      "llm": null
+    },
+    "problems": [],
+    "label_differences_vs_local": 0
+  }
+}

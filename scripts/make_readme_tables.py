@@ -11,7 +11,8 @@ The block sits between the markers ``<!-- results:start -->`` and ``<!-- results
     3. The earlier fixed-split comparison (results/e0_* to e4_*.json): validation and test Macro F1.
     4. Delivery checks (results/delivery_check_*.json from scripts/check_delivery.py): Id preservation on the
        adversarial 1,000-row mock file (objective O6) and LOCAL CPU timings of the command line and the web app's
-       /api/predict-file (a proxy for O7; the hosted app's timing is shown as "not measured yet").
+       /api/predict-file; the hosted app's file-job time (O7) from results/hosted_check_*.json
+       (scripts/check_space.py --results-json) for the same model and CPU thread count, else "not measured".
 
 Usage:
     python scripts/make_readme_tables.py
@@ -155,8 +156,27 @@ def fixed_rows(results: Path) -> list[list[str]]:
     return rows
 
 
+def hosted_checks(results: Path) -> list[dict]:
+    """Hosted-app checks (results/hosted_check_*.json from scripts/check_space.py --results-json) that passed."""
+    out = []
+    for path in sorted(results.glob("hosted_check_*.json")):
+        d = read(path) or {}
+        if d.get("checks_passed") and d.get("predict_file_seconds") is not None:
+            out.append(d)
+    return out
+
+
+def hosted_cell(model: str, threads, hosted: list[dict]) -> str:
+    """Hosted file-job time for the same model name and CPU thread count, else "not measured"."""
+    for h in hosted:
+        if Path(str(model)).name == h.get("model") and threads == h.get("cpu_threads"):
+            return f"{h['predict_file_seconds']} s"
+    return "not measured"
+
+
 def delivery_rows(results: Path) -> list[list[str]]:
     rows = []
+    hosted = hosted_checks(results)
     for path in sorted(results.glob("delivery_check_*.json")):
         d = read(path) or {}
         cli, app = d.get("cli") or {}, d.get("app_local") or {}
@@ -168,7 +188,8 @@ def delivery_rows(results: Path) -> list[list[str]]:
                      str(cli.get("rows_in", PENDING)),
                      f"{d.get('o6_ids_preserved_pct', PENDING)}% ({ok})",
                      "yes" if app.get("identical_to_cli_file") else "no",
-                     f"{cli.get('seconds', PENDING)} s", f"{app.get('seconds', PENDING)} s", "not measured yet"])
+                     f"{cli.get('seconds', PENDING)} s", f"{app.get('seconds', PENDING)} s",
+                     hosted_cell(cfg.get("model", ""), cfg.get("cpu_threads"), hosted)])
     return rows
 
 
@@ -208,10 +229,18 @@ def build_block(results: Path = RESULTS, limit: int | None = None) -> str:
     lines += table(["Exp", "System", "Val Macro F1", "Test Macro F1 [95% CI]", "Test Against F1"], fixed_rows(results), 2)
     delivery = delivery_rows(results)
     if delivery:
+        hosted = hosted_checks(results)
+        note = ""
+        if hosted:
+            h = hosted[0]
+            note = (f" The hosted column is the deployed web app ({h.get('cpu_threads')} vCPU, LLM vote "
+                    f"{h.get('llm')}): upload, file job and download of the same file, timed from the client "
+                    f"(`scripts/check_space.py`, `results/{h.get('experiment_id')}.json`; "
+                    f"{h.get('label_differences_vs_local')} labels differ from the local run).")
         lines += ["", "**Delivery checks** on the adversarial 1,000-row mock file (odd and duplicated Ids, empty "
-                  "comments; `scripts/check_delivery.py`). Timings are LOCAL laptop CPU timings with the model already "
-                  "loaded, not the hosted app; 2 CPU threads mimic the free Space (2 vCPU). No accuracy is shown: "
-                  "the mock comments can be in the model's training data.", ""]
+                  "comments; `scripts/check_delivery.py`). Command-line and web-app timings are LOCAL laptop CPU "
+                  "timings with the model already loaded; 2 CPU threads mimic a 2-vCPU host." + note +
+                  " No accuracy is shown: the mock comments can be in the model's training data.", ""]
         lines += table(["Model", "CPU threads", "Rows", "Ids kept exactly, in order (O6)",
                         "Web app file = command-line file", "Command line, local CPU", "Web app file job, local CPU",
                         "Hosted app (O7)"],
