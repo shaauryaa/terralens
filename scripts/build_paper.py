@@ -1,15 +1,19 @@
 """Build the TerraLens paper (paper/main.tex) into paper/TerraLens_paper.pdf.
 
 Steps, in order:
-  1. (with --rebuild-figure) rebuild the architecture diagram: scripts/make_architecture_diagram.py
+  1. (with --rebuild-figure) compile the paper's architecture diagram paper/figures/architecture.tex into
+     paper/figures/architecture.pdf, with the functions in scripts/make_architecture_diagram.py; without the flag
+     the committed paper/figures/architecture.pdf is used as it is
   2. draw the data figures from results/*.json: scripts/make_paper_figures.py -> paper/figures/fig_*.pdf
-  3. copy docs/figures/architecture.pdf into paper/figures/
-  4. compile with pdflatex + bibtex if installed, else tectonic (on PATH or outputs/tools/)
-  5. check the page limit and count "[pending]" markers.
+  3. compile with pdflatex + bibtex if installed, else tectonic (on PATH or outputs/tools/)
+  4. check the page limit and count "[pending]" markers.
+
+The paper's Fig. 1 has its own source. The lighter standalone diagram in docs/figures/ (README, web app) is built
+separately by scripts/make_architecture_diagram.py and is never copied into the paper.
 
 Usage:
     python scripts/build_paper.py
-    python scripts/build_paper.py --rebuild-figure     # first rebuild the architecture diagram from TikZ
+    python scripts/build_paper.py --rebuild-figure     # first recompile paper/figures/architecture.tex
     python scripts/build_paper.py --skip-data-figures  # keep the existing paper/figures/fig_*.pdf
     python scripts/build_paper.py --limit 1            # dry run: report engine and paths, build nothing
 """
@@ -26,7 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAPER = ROOT / "paper"
 OUT_PDF = PAPER / "TerraLens_paper.pdf"
-ARCH_PDF = ROOT / "docs" / "figures" / "architecture.pdf"
+ARCH_TEX = PAPER / "figures" / "architecture.tex"
+ARCH_PDF = PAPER / "figures" / "architecture.pdf"
 MAX_PAGES = 6
 SEED = 42  # no randomness here; kept for the project convention
 PENDING = "[pending]"
@@ -65,7 +70,8 @@ def pdf_report(pdf: Path) -> tuple[int, int]:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--rebuild-figure", action="store_true", help="rebuild the architecture diagram first")
+    p.add_argument("--rebuild-figure", action="store_true",
+                   help="recompile paper/figures/architecture.tex into paper/figures/architecture.pdf first")
     p.add_argument("--skip-data-figures", action="store_true", help="do not redraw paper/figures/fig_*.pdf")
     p.add_argument("--max-pages", type=int, default=MAX_PAGES)
     p.add_argument("--limit", type=int, default=None, help="dry run: report engine and paths, build nothing")
@@ -80,19 +86,24 @@ def main(argv: list[str] | None = None) -> int:
     if engine is None:
         print("no LaTeX engine: install pdflatex or put tectonic in outputs/tools/", file=sys.stderr)
         return 1
-    if args.rebuild_figure and diagram.main([]) != 0:
-        return 1
+    if args.rebuild_figure:
+        tex = ARCH_TEX.read_text(encoding="utf-8")
+        missing = diagram.missing_codes(tex)
+        if missing:
+            print(f"block codes without a box or legend row in {ARCH_TEX}: {', '.join(missing)}", file=sys.stderr)
+            return 1
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copyfile(diagram.compile_pdf(tex, engine, Path(tmp)), ARCH_PDF)
+        print(f"rebuilt {ARCH_PDF}")
     if not args.skip_data_figures and _figures_module().main([]) != 0:
         return 1
     if not ARCH_PDF.exists():
-        print(f"{ARCH_PDF} missing: run scripts/make_architecture_diagram.py", file=sys.stderr)
+        print(f"{ARCH_PDF} missing: run with --rebuild-figure", file=sys.stderr)
         return 1
-    shutil.copyfile(ARCH_PDF, PAPER / "figures" / "architecture.pdf")
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "paper"
         shutil.copytree(PAPER, work, ignore=shutil.ignore_patterns(OUT_PDF.name, "main.pdf", "build"))
-        shutil.copyfile(ARCH_PDF, work / "figures" / "architecture.pdf")
         for cmd in compile_commands(engine):
             proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace")
             if proc.returncode != 0:

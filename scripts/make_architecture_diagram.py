@@ -1,16 +1,21 @@
-"""Build the TerraLens architecture block diagram from its TikZ source.
+"""Build the standalone TerraLens architecture block diagram from its TikZ source.
 
-Source: paper/figures/architecture.tex (standalone TikZ; the paper uses the same file).
-Output: docs/figures/architecture.pdf and docs/figures/architecture.png (300 dpi, rendered with pymupdf).
+Source: docs/figures/architecture.tex (standalone TikZ, a lighter version of the paper's Fig. 1: one-line boxes with
+a code and a short name, details in the legend).
+Output: docs/figures/architecture.pdf and docs/figures/architecture.png (300 dpi, rendered with pymupdf), used by
+the README and the web app.
+
+The paper keeps its own source, paper/figures/architecture.tex; scripts/build_paper.py --rebuild-figure compiles it
+with the functions here. ``--source`` and ``--out-dir`` build any other copy.
 
 Three lanes, drawn at the printed width of a full-width IEEE figure (7.16 in): (a) data and annotation, (b) training
 and selection, (c) inference. Lane (c) is the deployed mmBERT path with the optional hosted LLM vote (LV: Gemini,
-Groq fallback; HV: 0.7 x mmBERT probabilities + 0.3 x one-hot LLM label, file predictions only). The build stops if a block code in BLOCK_CODES is
-missing from the source, so the figure and its legend stay complete.
+Groq fallback; HV: 0.7 x mmBERT probabilities + 0.3 x one-hot LLM label, file predictions only). The build stops if
+a block code in BLOCK_CODES is missing from the source, so the figure and its legend stay complete.
 
 The deployed-system marker is the macro ``\\TLdeployed`` at the top of the TikZ file (pending, mmbert, qlora or
-ensemble). ``--deployed`` overrides it for one build without editing the source; to change it for good (and for the
-paper), edit the ``\\providecommand{\\TLdeployed}{...}`` line.
+ensemble). ``--deployed`` overrides it for one build without editing the source; to change it for good, edit the
+``\\providecommand{\\TLdeployed}{...}`` line.
 
 LaTeX engine: ``pdflatex`` if on PATH, else ``tectonic`` (on PATH or outputs/tools/tectonic(.exe)).
 
@@ -31,7 +36,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "paper" / "figures" / "architecture.tex"
+SOURCE = ROOT / "docs" / "figures" / "architecture.tex"
+PAPER_SOURCE = ROOT / "paper" / "figures" / "architecture.tex"  # the paper's Fig. 1 (built by build_paper.py)
 OUT_DIR = ROOT / "docs" / "figures"
 DPI = 300
 SEED = 42  # no randomness here; kept for the project convention

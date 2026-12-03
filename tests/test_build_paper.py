@@ -18,6 +18,12 @@ def test_compile_commands_tectonic_single_run():
         [r"C:\tools\tectonic.exe", "--keep-logs", "main.tex"]]
 
 
+def test_paper_figure_uses_its_own_source():
+    assert bp.ARCH_TEX == ROOT / "paper" / "figures" / "architecture.tex"
+    assert bp.ARCH_PDF == ROOT / "paper" / "figures" / "architecture.pdf"
+    assert bp.ARCH_PDF.exists()
+
+
 def test_dry_run_builds_nothing(capsys):
     assert bp.main(["--limit", "1"]) == 0
     assert "dry run" in capsys.readouterr().out

@@ -1,4 +1,5 @@
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -25,11 +26,26 @@ def test_missing_codes_flags_box_and_legend():
     assert "OUT" in missing     # legend row, no box
 
 
+def test_standalone_and_paper_sources_are_separate():
+    assert mad.SOURCE == ROOT / "docs" / "figures" / "architecture.tex"
+    assert mad.PAPER_SOURCE == ROOT / "paper" / "figures" / "architecture.tex"
+    paper = mad.PAPER_SOURCE.read_text(encoding="utf-8")
+    assert mad.missing_codes(paper) == []
+    assert mad.deployed_value(paper) in mad.DEPLOYED_CHOICES
+
+
 def test_three_lanes_compact_codes_and_optional_vote():
     tex = mad.SOURCE.read_text(encoding="utf-8")
-    for lane in ("(a) Data and annotation (offline)", "(b) Training and selection (offline, Kaggle T4)",
-                 "(c) Inference (deployed)"):
+    for lane in ("{(a) Data and annotation}", "{(b) Training and selection}", "{(c) Inference (deployed)}"):
         assert lane in tex
+    for code in mad.BLOCK_CODES:                 # each box: code + name, then exactly one context line
+        m = re.search(r"\{\\code\{%s\}([^\n]*)\};" % code, tex)
+        assert m, code
+        lines = m.group(1).split("\\\\")
+        assert len(lines) == 2 and lines[1].strip().startswith(r"\dt "), code
+        assert r"\dt" not in lines[0], code
+    tr_box = re.search(r"\{\\code\{TR\}([^\n]*)\};", tex).group(1)
+    assert not any(m in tr_box for m in ("mmBERT", "QLoRA", "Qwen"))  # TR box lists no candidate models
     assert len(mad.BLOCK_CODES) <= 19 and len(set(mad.BLOCK_CODES)) == len(mad.BLOCK_CODES)
     assert "fit=(LV)(HV)(nLV)" in tex          # hosted LLM vote marked as optional
     assert "-| (ENC.north)" in tex             # trained weights flow into the deployed encoder
