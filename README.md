@@ -12,20 +12,6 @@ data machine-translated into Hindi and Bengali, and compares multilingual encode
 reported next to it because Against is rare (100 of 3,825 comments). The test split is scored once per final
 configuration and never used for selection. Every number in this README comes from a file in `results/`.
 
-## Submission checklist
-
-| # | Item | Where |
-|---|---|---|
-| 1 | Hosted model | Web app: <https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io>; API documentation: [`/docs`](https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io/docs); see [Final system](#final-system) and [Hosted demo](#2-hosted-demo) |
-| 2-4 | `input.csv` (`Id,text`) in, `output_11.csv` (`Id,label`) out, every Id kept in the input order | Command line: [Quick start](#3-quick-start-predict-on-inputcsv); web page: "Predict a file" on the [hosted app](https://terralens.calmsky-df6b11bb.uaenorth.azurecontainerapps.io) |
-| 5 | Repository structure, code, training scripts, configuration, dependencies, run instructions | [Repository map](#7-repository-map); code: [src/terralens/](src/terralens/), [scripts/](scripts/); training: [Reproduce training](#5-reproduce-training), [docs/TRAINING.md](docs/TRAINING.md); configuration: [configs/](configs/); dependencies: [requirements.txt](requirements.txt), [requirements-gpu.txt](requirements-gpu.txt), [pyproject.toml](pyproject.toml); run: [Quick start](#3-quick-start-predict-on-inputcsv), [DEMO.md](DEMO.md) |
-| 6 | Architecture diagram | [docs/figures/architecture.png](docs/figures/architecture.png) ([Architecture](#6-architecture); source [paper/figures/architecture.tex](paper/figures/architecture.tex)) |
-| 7 | Paper (IEEE conference format, 6 pages) | [paper/TerraLens_paper.pdf](paper/TerraLens_paper.pdf) (source [paper/main.tex](paper/main.tex)) |
-| 9 | Dataset creation | [Dataset creation](#dataset-creation); paper Section III-A "Creation" |
-| 10 | Annotation scheme | [Annotation scheme](#annotation-scheme); [annotation/guidelines.md](annotation/guidelines.md); paper Section III-B "Annotation scheme" |
-| 11 | Dataset statistics | [Dataset statistics](#dataset-statistics); [reports/dataset_stats.md](reports/dataset_stats.md); paper Section III-C "Statistics" |
-| 12 | External data | [External data](#external-data); [Citations of external data](#8-citations-of-external-data); paper Section III-D "Use of external data" |
-
 ## Final system
 
 - **Hosted model:** mmBERT-base fine-tuned with data recipe R5 (seed 42) on all 3,825 labelled YouTube comments
