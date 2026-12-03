@@ -347,8 +347,9 @@ def fig_robustness(d: dict, out_dir: Path) -> Path:
                    zorder=2)
             if sd is not None:
                 ax.errorbar(x, v, yerr=sd, color=INK, elinewidth=0.6, capsize=1.2, capthick=0.6, zorder=3)
-            ax.annotate(f3(v), (x, v + (sd or 0)), xytext=(0, 1.5), textcoords="offset points", ha="center",
-                        va="bottom", rotation=90, fontsize=5.5)
+            if ci < 3:  # phenomenon bars carry no value labels; the text gives the key values
+                ax.annotate(f3(v), (x, v + (sd or 0)), xytext=(0, 1.5), textcoords="offset points", ha="center",
+                            va="bottom", rotation=90, fontsize=6.5)
     ax.axvline(2.5, color=INK, linewidth=0.5, linestyle=(0, (2, 2)))
     ax.text(2.6, 1.13, "challenge set by phenomenon", fontsize=6.5, style="italic", va="center")
     ax.set_xticks(range(len(cats)))

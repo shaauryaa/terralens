@@ -73,7 +73,7 @@ mmBERT R5 (hosted) & 0.637 [0.582, 0.682] & 0.373 & 0.648 & 0.642 \\
 mmBERT R5 + distill. & 0.630 [0.582, 0.669] & 0.342 & 0.654 & 0.642 \\
 QLoRA Qwen3-4B R5$^a$ & 0.702 [0.646, 0.752] & 0.467 & 0.700 & 0.701 \\
 \textbf{mmBERT + QLoRA}$^a$ & 0.716 [0.653, 0.766] & 0.495 & 0.700 & \textbf{0.708} \\
-+ Qwen3-8B 5-shot$^a$ & 0.708 [0.650, 0.753] & 0.460 & 0.693 & 0.701 \\
++ Qwen3-8B (3 members)$^a$ & 0.708 [0.650, 0.753] & 0.460 & 0.693 & 0.701 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -119,19 +119,19 @@ of 538).
 \begin{table*}[t]
 \centering
 \caption{TerraLens compared with published results (score ranges, not a ranking; F$_\text{avg}$: mean of Favour
-and Against F1)}
+and Against F1, ignoring None)}
 \label{tab:published}
-\footnotesize
+\scriptsize
+\setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{@{}llllY@{}}
 \toprule
 Measure & TerraLens & Published result & Source & Note \\
 \midrule
-Best system & Macro F1 0.716 (CV, ensemble) & F$_\text{avg}$ 54.86 (IDI@NTNU) & SemEval-2016~\cite{mohammad2016semeval} & climate target, English tweets \\
-Deployed / task winner & Macro F1 0.637 (test, hybrid) & F$_\text{avg}$ 67.82 (MITRE) & SemEval-2016~\cite{mohammad2016semeval} & Task A winner, all five targets \\
-Simple baseline & Macro F1 0.268 (test, majority) & F$_\text{avg}$ 42.35 / 47.76 (SVM n-grams) & SemEval-2016~\cite{mohammad2016semeval} & climate-target baselines \\
-Accuracy & 0.838 hybrid, 0.801 encoder (test) & 0.75 (BERT; F$_\text{avg}$ 0.73) & GWSD~\cite{luo2020gwsd} & English news sentences \\
+Best climate-target system & Macro F1 0.716 (CV, ensemble) & F$_\text{avg}$ 0.549 (IDI@NTNU) & SemEval-2016~\cite{mohammad2016semeval} & 54.86 in~\cite{mohammad2016semeval}; English tweets \\
+Simple baseline & Macro F1 0.268 (test, majority floor) & F$_\text{avg}$ 0.424 / 0.478 (SVM n-grams) & \cite{mohammad2016semeval} & 42.35 / 47.76 in~\cite{mohammad2016semeval}; climate target \\
+Fine-tuned encoder, accuracy & 0.801 encoder, 0.838 hybrid (test) & 0.75 (BERT; F$_\text{avg}$ 0.73) & GWSD~\cite{luo2020gwsd} & English news sentences \\
 Majority accuracy & 0.671 (361 of 538, test) & 0.43 & GWSD~\cite{luo2020gwsd} & majority class \\
-Code-mixed accuracy & 0.801 (test, encoder) & 58.7\% (10-fold CV) & Swami et al.~\cite{swami2018stance} & Hindi--English tweets \\
+Code-mixed stance, accuracy & 0.801 (test, encoder) & 0.587 (10-fold CV) & Swami et al.~\cite{swami2018stance} & 58.7\% in~\cite{swami2018stance}; Hindi--English tweets \\
 \bottomrule
 \end{tabularx}
 \end{table*}

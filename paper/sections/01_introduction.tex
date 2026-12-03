@@ -1,13 +1,15 @@
 \section{Introduction}
 Stance detection decides whether a text is in favour of, against, or neutral toward a target
-claim~\cite{mohammad2016semeval,kucuk2020stance}. Indian climate debate runs in Hindi and Bengali as much as in
-English, and YouTube comments are one of its largest open venues. We study the claim ``Climate change and global warming is a serious concern'' in Hindi and Bengali YouTube comments,
+claim~\cite{mohammad2016semeval,kucuk2020stance}. Hindi and Bengali are among the most spoken languages in the
+world, and YouTube, with an advertising audience of about 491 million in India in early
+2025~\cite{datareportal2025india}, holds an open, large-scale record of how their speakers discuss climate change. We study the claim ``Climate change and global warming is a serious concern'' in Hindi and Bengali YouTube comments,
 with three classes: \emph{Favour}, \emph{Against} and \emph{None}. The task is hard for four reasons. Comments
 mix scripts and languages (Devanagari, Bengali script, romanised text and Hindi--English or Bengali--English
 code-mixing). Stance is often implicit or sarcastic (``tamper with nature and this is what happens''). Many
 comments mention weather, pollution or trees without taking a position on the claim. Against comments are rare:
 2.6\% of the labelled comments.
 
+Fig.~\ref{fig:architecture} shows the full system: annotation, training and selection, and deployment.
 Fig.~\ref{fig:positioning} places TerraLens among three lines of prior work. We build on two base papers:
 SemEval-2016 Task~6~\cite{mohammad2016semeval} for the target-claim formulation and Macro F1, and
 QLoRA~\cite{dettmers2023qlora} for parameter-efficient fine-tuning of an LLM classifier (via \texttt{bitsandbytes}
