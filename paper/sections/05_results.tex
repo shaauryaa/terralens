@@ -56,6 +56,14 @@ R4 & 0.644 [0.590, 0.687] & 0.400 & 0.634 & 0.639 & 0.647 / 0.611 \\
 \end{tabular}
 \end{table}
 
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_recipes.pdf}
+\caption{DRAFT: Effect of translated data: mmBERT-base recipes R0--R5, pooled OOF Macro F1 with 95\% video CI and balanced-prior Macro F1.}
+\label{fig:recipes}
+\end{figure}
+
 \subsection{Final comparison and test check}
 Stage~B trains QLoRA with the Stage~A recipe only (R5, folds 0--2 under the GPU budget; no QLoRA R0 control).
 Stage~B, prompted Qwen3-8B (Stage~C) and probability-averaging ensembles are compared with the same rule
@@ -85,11 +93,27 @@ QLoRA Qwen3-4B R5 & 0.702 [0.646, 0.752] & 0.467 & 0.700 & 0.701 \\
 \end{tabular}
 \end{table}
 
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_models.pdf}
+\caption{DRAFT: Final CV comparison, pooled OOF Macro F1 with 95\% video CI.}
+\label{fig:models}
+\end{figure}
+
 The ensemble cannot be hosted on a free CPU tier (Section~VII), so the single test check was run for mmBERT
 R5 (trained on train and validation, 3 epochs). It gives Macro F1 0.563 [0.504, 0.624], Against F1 0.138 (2 of 21
 found), Hindi / Bengali 0.542 / 0.557 and balanced-prior 0.478, well below CV. The hosted LLM vote
 (gemini-3.5-flash-lite, fixed 0.7/0.3 rule) raises Macro F1 to 0.637 [0.558, 0.713] and Against F1 to 0.276, an
 optimistic figure because that LLM was an annotator. The ensemble has no test check.
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_confusion.pdf}
+\caption{DRAFT: Test-split confusion matrices of the hosted mmBERT R5, alone and with the LLM vote.}
+\label{fig:confusion}
+\end{figure}
 
 \subsection{Robustness}
 On the earlier fixed split, character noise and partial romanisation of the test comments (noisy copy) lowered
@@ -98,3 +122,10 @@ set, QLoRA reached Macro F1 0.825 (implicit 0.704, negation 0.829, sarcasm 0.818
 mmBERT~+~B+C+D $0.757\pm0.042$. Implicit stance is the hardest phenomenon for both. In the test check of mmBERT
 R5, the noisy copy scored 0.591 against 0.563 on the clean test (no drop) and the challenge set 0.767 (Against F1
 0.763). Bengali test results are noisy: the Bengali test split holds only 4 Against comments.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_robustness.pdf}
+\caption{DRAFT: Robustness: clean and noisy test, challenge set and its phenomena.}
+\label{fig:robustness}
+\end{figure}

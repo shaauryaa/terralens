@@ -1,12 +1,16 @@
 """Build the TerraLens paper (paper/main.tex) into paper/TerraLens_paper.pdf.
 
-Steps: copy the architecture figure built from paper/figures/architecture.tex (docs/figures/architecture.pdf,
-made by scripts/make_architecture_diagram.py) into paper/figures/, compile with pdflatex + bibtex if installed,
-else tectonic (on PATH or outputs/tools/), then check the page limit and count "[pending]" markers.
+Steps, in order:
+  1. (with --rebuild-figure) rebuild the architecture diagram: scripts/make_architecture_diagram.py
+  2. draw the data figures from results/*.json: scripts/make_paper_figures.py -> paper/figures/fig_*.pdf
+  3. copy docs/figures/architecture.pdf into paper/figures/
+  4. compile with pdflatex + bibtex if installed, else tectonic (on PATH or outputs/tools/)
+  5. check the page limit and count "[pending]" markers.
 
 Usage:
     python scripts/build_paper.py
     python scripts/build_paper.py --rebuild-figure     # first rebuild the architecture diagram from TikZ
+    python scripts/build_paper.py --skip-data-figures  # keep the existing paper/figures/fig_*.pdf
     python scripts/build_paper.py --limit 1            # dry run: report engine and paths, build nothing
 """
 from __future__ import annotations
@@ -36,6 +40,13 @@ def _diagram_module():
     return mod
 
 
+def _figures_module():
+    spec = importlib.util.spec_from_file_location("make_paper_figures", ROOT / "scripts" / "make_paper_figures.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def compile_commands(engine: list[str]) -> list[list[str]]:
     """Commands that turn main.tex into main.pdf for the given engine prefix."""
     if Path(engine[0]).stem.lower() == "pdflatex":
@@ -55,6 +66,7 @@ def pdf_report(pdf: Path) -> tuple[int, int]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--rebuild-figure", action="store_true", help="rebuild the architecture diagram first")
+    p.add_argument("--skip-data-figures", action="store_true", help="do not redraw paper/figures/fig_*.pdf")
     p.add_argument("--max-pages", type=int, default=MAX_PAGES)
     p.add_argument("--limit", type=int, default=None, help="dry run: report engine and paths, build nothing")
     args = p.parse_args(argv)
@@ -70,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.rebuild_figure and diagram.main([]) != 0:
         return 1
+    if not args.skip_data_figures and _figures_module().main([]) != 0:
+        return 1
     if not ARCH_PDF.exists():
         print(f"{ARCH_PDF} missing: run scripts/make_architecture_diagram.py", file=sys.stderr)
         return 1
@@ -77,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "paper"
-        shutil.copytree(PAPER, work, ignore=shutil.ignore_patterns("*.pdf", "build"))
+        shutil.copytree(PAPER, work, ignore=shutil.ignore_patterns(OUT_PDF.name, "main.pdf", "build"))
         shutil.copyfile(ARCH_PDF, work / "figures" / "architecture.pdf")
         for cmd in compile_commands(engine):
             proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace")
