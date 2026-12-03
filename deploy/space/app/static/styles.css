@@ -139,6 +139,7 @@ a.btn-primary:hover { text-decoration: none; }
 .drop-sub { font-size: .85rem; color: var(--ink-75); }
 .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-top: 16px; }
 .field { width: 140px; }
+.group-fixed { margin: 0; align-self: center; font-weight: 600; }
 input[type="number"] { padding: 9px 12px; min-height: 44px; font-variant-numeric: tabular-nums; }
 
 .progress { margin-top: 18px; }

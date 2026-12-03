@@ -64,7 +64,7 @@
     <section class="card" aria-labelledby="file-title">
       <h2 id="file-title">Predict a file</h2>
       <p class="muted">Upload <code>input.csv</code> (or <code>.xlsx</code>) with the columns <code>Id</code> and
-        <code>text</code>. You get <code>output_&lt;group id&gt;.csv</code> with the columns <code>Id,label</code>,
+        <code>text</code>. You get <code>output_11.csv</code> with the columns <code>Id,label</code>,
         every Id kept in the original order. Up to <span id="max-rows">5,000</span> rows.</p>
       <form id="file-form" novalidate>
         <label class="drop" id="drop">
@@ -73,10 +73,7 @@
           <span class="drop-sub" id="drop-sub">.csv or .xlsx, columns Id and text</span>
         </label>
         <div class="row">
-          <div class="field">
-            <label for="group-id" class="field-label">Group id</label>
-            <input type="number" id="group-id" name="group_id" value="11" min="0" max="9999" step="1" inputmode="numeric">
-          </div>
+          <p class="group-fixed" id="group-fixed">Group 11 &rarr; <code>output_11.csv</code></p>
           <button type="submit" class="btn btn-primary" id="file-btn" disabled>Predict</button>
         </div>
       </form>
@@ -114,6 +111,7 @@
         <div>
           <h3>Model</h3>
           <dl class="kv" id="model-info"><dt>Status</dt><dd>loading…</dd></dl>
+          <p class="hint" id="llm-vote-note" hidden></p>
           <p class="hint">Scores are read from the model card written at training time; nothing is computed here.</p>
           <p class="hint">File predictions: when an LLM API key is configured, the fine-tuned model is combined with an LLM vote by a fixed rule (0.7 &times; model probabilities + 0.3 &times; the LLM&rsquo;s label). Rows the LLM does not answer keep the fine-tuned model&rsquo;s label, so the model alone is the fallback. Single comments use the fine-tuned model only.</p>
         </div>

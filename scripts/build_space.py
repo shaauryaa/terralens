@@ -3,7 +3,8 @@
 The folder holds: Dockerfile, README.md (Space header: sdk docker, port 7860), requirements.txt (pinned, CPU
 torch in the Dockerfile), app/ (FastAPI backend + static frontend, from deploy/space/app) and terralens/ (only the
 package modules prediction needs, copied from src/terralens). docs/figures/architecture.png is copied into
-app/static/ when it exists.
+app/static/ when it exists. app/static/llm_vote.json holds the test-check scores of the model combined with the LLM
+vote, read from results/hybrid_test_check.json (the page shows them under the model-alone test numbers).
 
 Without --push the folder is only built. With --push it is uploaded with huggingface_hub (token from the local
 ``hf auth login`` or the HF_TOKEN environment variable, never on the command line) and TERRALENS_MODEL is set as a
@@ -18,6 +19,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -32,6 +34,19 @@ MODULES = ["__init__.py", "inference.py", "language.py", "llm_api.py", "model_ca
 # The LLM vote uses the labelling prompt (class definitions, ten-rule guideline, output format).
 LLM_PROMPT = ROOT / "annotation" / "prompts" / "compact_system.md"
 TOP_FILES = ["Dockerfile", "README.md", "requirements.txt"]
+HYBRID_RESULTS = ROOT / "results" / "hybrid_test_check.json"
+HYBRID_VARIANT = "gemini"
+LLM_VOTE_NOTE = "optimistic: the voting LLM also helped label the data"
+
+
+def llm_vote_scores(path: Path = HYBRID_RESULTS, variant: str = HYBRID_VARIANT) -> dict:
+    """Test-check Macro F1 and Against F1 of the model + LLM vote, from the hybrid test check results file."""
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    v = d["variants"][variant]
+    h = v["hybrid"]
+    return {"macro_f1": round(float(h["macro_f1"]), 4), "against_f1": round(float(h["against_f1"]), 4),
+            "llm": v.get("model"), "rows": d.get("rows"), "source": f"results/{Path(path).name}",
+            "note": LLM_VOTE_NOTE}
 
 
 def plan(out: Path) -> list[tuple[Path, Path]]:
@@ -61,6 +76,9 @@ def build(out: str | Path, model_id: str | None = None) -> list[Path]:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         written.append(dst)
+    vote = out / "app" / "static" / "llm_vote.json"
+    vote.write_text(json.dumps(llm_vote_scores(), indent=2) + "\n", encoding="utf-8")
+    written.append(vote)
     if model_id:
         readme = out / "README.md"
         readme.write_text(readme.read_text(encoding="utf-8").rstrip() + f"\n\nModel: https://huggingface.co/{model_id}\n",

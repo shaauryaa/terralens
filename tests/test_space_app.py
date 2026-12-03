@@ -393,6 +393,11 @@ def test_build_space_is_self_contained(tmp_path):
     assert {"Dockerfile", "README.md", "requirements.txt", "app/main.py", "app/static/index.html",
             "terralens/serving.py", "terralens/predict.py"} <= names
     assert "sdk: docker" in (out / "README.md").read_text(encoding="utf-8")
+    vote = json.loads((out / "app" / "static" / "llm_vote.json").read_text(encoding="utf-8"))
+    hybrid = json.loads((ROOT / "results" / "hybrid_test_check.json").read_text(encoding="utf-8"))
+    assert vote["macro_f1"] == round(hybrid["variants"]["gemini"]["hybrid"]["macro_f1"], 4)
+    assert vote["against_f1"] == round(hybrid["variants"]["gemini"]["hybrid"]["against_f1"], 4)
+    assert "optimistic" in vote["note"]
     code = ("import sys; sys.path[:0] = [sys.argv[1]]; import app.main as m, terralens; "
             "from pathlib import Path; assert Path(terralens.__file__).resolve().parent == Path(sys.argv[1]).resolve() / 'terralens'; "
             "import terralens.inference, terralens.predict, terralens.language, terralens.model_inputs; print('ok')")
@@ -403,3 +408,11 @@ def test_build_space_is_self_contained(tmp_path):
         (tmp_path / "other" / "keep.txt").write_text("x")
         build_space.build(tmp_path / "other")
     assert build_space.space_url("User_A/terra.lens") == "https://user-a-terra-lens.hf.space"
+
+
+def test_page_group_id_is_fixed_to_11():
+    static = ROOT / "deploy" / "space" / "app" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    assert 'id="group-id"' not in html and "output_11.csv" in html
+    assert "const GROUP_ID = 11;" in js and 'form.append("group_id", String(GROUP_ID))' in js

@@ -2,6 +2,7 @@
 "use strict";
 
 const LABELS = ["Favour", "Against", "None"];
+const GROUP_ID = 11; // the page always writes output_11.csv; the API keeps group_id (default 11)
 const $ = (id) => document.getElementById(id);
 
 function show(el, on = true) { el.hidden = !on; }
@@ -77,6 +78,21 @@ function addMetrics(dl, prefix, metrics) {
   }
 }
 
+// llm_vote.json is written into the Space by scripts/build_space.py from results/hybrid_test_check.json.
+async function addLlmVote(dl) {
+  try {
+    const res = await fetch("/static/llm_vote.json");
+    if (!res.ok) return;
+    const v = await res.json();
+    if (typeof v.macro_f1 !== "number" || typeof v.against_f1 !== "number") return;
+    addKV(dl, "test check with LLM vote", `Macro F1 ${v.macro_f1.toFixed(3)}, Against F1 ${v.against_f1.toFixed(3)}`);
+    if (v.note) {
+      $("llm-vote-note").textContent = v.note;
+      show($("llm-vote-note"));
+    }
+  } catch (e) { /* the page works without it */ }
+}
+
 async function loadModel() {
   const dl = $("model-info");
   try {
@@ -93,6 +109,7 @@ async function loadModel() {
     if (m.training_rows) addKV(dl, "Training rows", fmtInt(m.training_rows));
     if (m.reported_metrics) addMetrics(dl, "", m.reported_metrics);
     else if (m.val_metrics) addMetrics(dl, "Validation", m.val_metrics);
+    await addLlmVote(dl);
     addKV(dl, "Version", info.version);
   } catch (err) {
     dl.innerHTML = "";
@@ -322,16 +339,9 @@ async function onPredictFile(ev) {
   const err = $("file-error");
   show(err, false);
   if (!chosenFile) return;
-  const gid = $("group-id").value.trim();
-  if (!/^\d{1,4}$/.test(gid)) {
-    err.textContent = "Group id must be a whole number from 0 to 9999.";
-    show(err);
-    $("group-id").focus();
-    return;
-  }
   const form = new FormData();
   form.append("file", chosenFile, chosenFile.name);
-  form.append("group_id", gid);
+  form.append("group_id", String(GROUP_ID));
   show($("file-summary"), false);
   setBusy(true);
   setProgress({ status: "queued", jobs_ahead: 0 });
