@@ -1,192 +1,145 @@
-% TerraLens system architecture (standalone TikZ figure).
+% TerraLens system architecture (standalone TikZ figure), three lanes:
+%   (a) data and annotation (offline), (b) training and selection (offline), (c) inference (deployed).
 % Build: python scripts/make_architecture_diagram.py  (PDF + 300 dpi PNG in docs/figures/)
-% The paper uses the same source (\includestandalone or the built PDF).
+% Drawn at the printed size of a full-width IEEE figure (7.16 in wide), so font sizes are real point sizes.
+% Block fills only separate block types (data / processing / model / training); all text is black.
 %
 % Deployed system marker: set \TLdeployed to one of
 %   pending  (selection by cross-validation not finished yet)
-%   mmbert   (mmBERT encoder path)
+%   mmbert   (mmBERT encoder path, lane c)
 %   qlora    (Qwen3-4B QLoRA path)
 %   ensemble (probability average of both paths)
 \providecommand{\TLdeployed}{mmbert}
 
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=2pt]{standalone}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
+\renewcommand{\rmdefault}{ptm}
 \usepackage{etoolbox}
+\usepackage{array}
 \usetikzlibrary{fit,arrows.meta,calc,backgrounds}
 
-% Block types: colour only separates types; every fill is light, so black text stays readable in greyscale.
-\colorlet{cData}{blue!12}
-\colorlet{cPrep}{orange!18}
-\colorlet{cModel}{green!16}
-\colorlet{cHead}{violet!12}
-\colorlet{cTrain}{gray!18}
+\colorlet{cData}{blue!13}
+\colorlet{cPrep}{orange!20}
+\colorlet{cModel}{green!18}
+\colorlet{cTrain}{gray!20}
+
+\newcommand{\nm}{\fontsize{7}{8}\selectfont}
+\newcommand{\dt}{\fontsize{6}{7}\selectfont}
+\newcommand{\code}[1]{\textbf{#1}}
 
 \tikzset{
-  blk/.style={draw=black, line width=0.6pt, rectangle, align=center, minimum height=1.3cm,
-              text width=2.6cm, inner sep=2.5pt, font=\footnotesize},
-  small/.style={blk, text width=1.55cm, minimum height=1.0cm},
-  data/.style={blk, fill=cData},
-  prep/.style={blk, fill=cPrep},
-  model/.style={blk, fill=cModel},
-  head/.style={small, fill=cHead},
-  train/.style={blk, fill=cTrain},
-  src/.style={train, minimum height=0.85cm},
-  group/.style={draw=black, dashed, rounded corners=6pt, line width=0.6pt, inner sep=6pt},
-  glabel/.style={font=\footnotesize\bfseries, anchor=south west, inner sep=2pt},
-  flow/.style={-{Stealth[length=2.2mm]}, line width=0.7pt},
-  weak/.style={-{Stealth[length=2mm]}, line width=0.7pt, densely dashed},
-  deployed/.style={line width=1.6pt},
-  tag/.style={font=\scriptsize\bfseries, fill=white, draw=black, rounded corners=2pt, inner sep=2pt},
+  blk/.style={draw=black, line width=0.5pt, rectangle, align=center, minimum height=0.95cm,
+              text width=#1, inner sep=2pt, font=\nm},
+  blk/.default=1.85cm,
+  data/.style={blk=#1, fill=cData},   data/.default=1.85cm,
+  prep/.style={blk=#1, fill=cPrep},   prep/.default=1.85cm,
+  model/.style={blk=#1, fill=cModel}, model/.default=1.85cm,
+  train/.style={blk=#1, fill=cTrain}, train/.default=1.85cm,
+  lane/.style={draw=black!60, line width=0.5pt, rounded corners=4pt},
+  lanetag/.style={font=\nm\bfseries, fill=white, inner sep=1.5pt, anchor=west},
+  tag/.style={font=\dt, fill=white, draw=black, line width=0.4pt, rounded corners=1.5pt, inner sep=1.5pt},
+  flow/.style={-{Stealth[length=1.6mm]}, line width=0.55pt},
+  weak/.style={-{Stealth[length=1.6mm]}, line width=0.55pt, densely dashed},
+  dep/.style={},
+  cb/.style={dep, minimum height=1.2cm},
 }
-\newcommand{\code}[1]{\textbf{#1}}
-\newcommand{\detail}[1]{{\scriptsize #1}}
+\ifdefstring{\TLdeployed}{mmbert}{\tikzset{dep/.style={line width=1.3pt}}}{}
 
 \begin{document}
 \hyphenpenalty=10000 \exhyphenpenalty=10000
 \begin{tikzpicture}
 
-% ---------------- Inference pipeline ----------------
-\node[data] (IN) at (0,0) {\code{IN}\\ Input comment\\ \detail{Hindi or Bengali;\\ native script, romanised\\ or code-mixed}};
-\node[prep] (PP) at (3.2,0) {\code{PP}\\ Text normalisation\\ \detail{Unicode NFC; remove\\ HTML, URLs, @mentions;\\ emoji to :name:;\\ elongation capped at 2}};
-\node[prep] (PF) at (6.4,0) {\code{PF}\\ Claim--comment\\ pairing / prompt\\ \detail{encoder: (claim, comment)\\ pair; LLM: one prompt}};
-\node[prep] (TK) at (9.6,0) {\code{TK}\\ Tokeniser\\ \detail{each model's own;\\ claim kept, comment\\ cut at 128 / 192 tokens}};
+% ---------------- (a) Data and annotation (offline) ----------------
+\draw[lane] (0,0) rectangle (18,2.0);
+\node[lanetag] at (0.2,2.0) {(a) Data and annotation (offline)};
+\node[data=1.8cm] (YT) at (1.1,0.95) {\code{YT} YouTube Data API v3\\ \dt Hindi and Bengali climate videos};
+\node[prep=1.95cm] (CL) at (3.5,0.95) {\code{CL} Cleaning and anonymisation\\ \dt language filter, dedup; handles to @user};
+\node[model=1.95cm, minimum height=0.55cm] (L1) at (6.0,1.4) {\code{L1} Claude Sonnet};
+\node[model=1.95cm, minimum height=0.55cm] (L2) at (6.0,0.5) {\code{L2} Gemini};
+\node[model=1.95cm] (AD) at (8.55,0.95) {\code{AD} gpt-oss-120b adjudicator\\ \dt disagreements only};
+\node[data=1.95cm] (SA) at (11.15,0.95) {\code{SA} Source A\\ \dt real comments; only val/test source};
+\node[data=3.85cm, minimum height=1.3cm] (SX) at (15.35,0.95) {\code{SX} Training-only sources\\
+  \dt B: English stance data, IndicTrans2-translated\\ C: romanised copies of Source A\\ D: synthetic hard cases};
+\node[tag] at ($(L1.north)+(0,0.22)$) {two LLM labellers, $\kappa = 0.717$};
 
-% model branches
-\node[model] (ENC) at (13.4,2.2) {\code{ENC}\\ mmBERT-base encoder\\ \detail{22 ModernBERT-style\\ layers; mean pooling}};
-\node[model] (QB) at (13.4,-1.6) {\code{QB}\\ Qwen3-4B base\\ \detail{frozen, 4-bit NF4;\\ last-token pooling}};
-\node[model, minimum height=1.0cm] (LA) at (13.4,-3.35) {\code{LA}\enspace LoRA, r = 16\\ \detail{on attention and\\ MLP projections}};
-\draw[line width=0.6pt, densely dotted] (LA) -- (QB);
-\node[model] (PL) at (13.4,5.6) {\code{PL}\\ Qwen3-8B, prompted\\ \detail{4-bit; 0- or 5-shot,\\ examples from training\\ folds; no fine-tuning}};
+\draw[flow] (YT) -- (CL);
+\draw[flow] (CL.east) -- ++(0.25,0) |- (L1.west);
+\draw[flow] (CL.east) -- ++(0.25,0) |- (L2.west);
+\draw[flow] (L1.east) -- ++(0.2,0) |- (AD.west);
+\draw[flow] (L2.east) -- ++(0.2,0) |- (AD.west);
+\draw[flow] (AD) -- (SA);
 
-\node[head] (CH1) at (16.35,2.2) {\code{CH}\\ 3-way head};
-\node[head] (SM1) at (18.55,2.2) {\code{SM}\\ Softmax};
-\node[head] (CH2) at (16.35,-1.6) {\code{CH}\\ 3-way head};
-\node[head] (SM2) at (18.55,-1.6) {\code{SM}\\ Softmax};
-\node[head, text width=3.6cm] (LP) at (17.45,5.6) {\code{LP}\\ Label parsing\\ \detail{generated label to\\ one-hot probabilities}};
+% ---------------- (b) Training and selection (offline, Kaggle T4) ----------------
+\draw[lane] (0,-1.8) rectangle (18,-0.3);
+\node[lanetag] at (0.2,-0.3) {(b) Training and selection (offline, Kaggle T4)};
+\node[train=4.0cm] (RS) at (13.0,-1.05) {\code{RS} Recipe sampler R0--R5\\ \dt Source A + B--D mixes; near-duplicate guard};
+\node[train=3.55cm] (TR) at (8.6,-1.05) {\code{TR} Class-weighted training\\
+  \dt candidates: mmBERT encoder $\cdot$ QLoRA Qwen3-4B $\cdot$ prompted Qwen3-8B};
+\node[train=3.1cm] (CV) at (4.6,-1.05) {\code{CV} 5-fold video-grouped CV\\ \dt prior-robust selection score};
+\node[train=2.3cm] (FF) at (1.4,-1.05) {\code{FF} Final fit\\ \dt all labelled data, fixed epochs};
 
-% hosted LLM vote (deployed web app, file predictions only)
-\node[model, text width=1.95cm, minimum height=1.0cm] (LV) at (21.35,2.2) {\code{LV}\\ LLM vote\\ \detail{(Gemini, Groq\\ fallback)}};
-\node[head, text width=2.9cm] (HV) at (24.55,2.2) {\code{HV}\\ Hybrid vote\\ \detail{0.7 $\times$ mmBERT probs\\ + 0.3 $\times$ one-hot\\ LLM label}};
+\coordinate (sx) at ($(SX.south)+(-1.0,0)$);
+\draw[flow] (SA.south) -- (SA.south |- RS.north);
+\draw[flow] (sx) -- (sx |- RS.north);
+\draw[flow] (RS) -- (TR);
+\draw[flow] (TR) -- (CV);
+\draw[flow] (CV) -- (FF);
 
-\node[prep, text width=1.9cm] (EN) at (28.3,-0.75) {\code{EN}\\ Ensemble\\ \detail{(optional)\\ probability\\ averaging}};
-\node[data] (OUT) at (28.3,2.2) {\code{OUT}\\ Stance label\\ \detail{Favour, Against or None;\\ output\_11.csv with\\ Ids in input order}};
+% ---------------- (c) Inference (deployed) ----------------
+\draw[lane] (0,-4.3) rectangle (18,-2.4);
+\node[lanetag] (tagC) at (0.2,-2.4) {(c) Inference (deployed)};
+\node[data, cb] (IN) at (1.1,-3.55) {\code{IN} Input comment\\ \dt any script, code-mixed};
+\node[prep, cb] (PP) at (3.35,-3.55) {\code{PP} Text normalisation\\ \dt NFC, URLs, emoji to text};
+\node[prep, cb] (PF) at (5.6,-3.55) {\code{PF} Claim pairing, tokeniser\\ \dt max.\ 128 tokens};
+\node[model, cb] (ENC) at (7.85,-3.55) {\code{ENC} mmBERT-base encoder\\ \dt mean pooling};
+\node[model, cb] (CH) at (10.1,-3.55) {\code{CH} 3-way head, softmax\\ \dt Favour / Against / None};
+\node[model, cb] (LV) at (12.5,-3.55) {\code{LV} LLM vote\\ \dt Gemini; Groq fallback};
+\node[prep, cb] (HV) at (14.75,-3.55) {\code{HV} Hybrid vote\\ \dt 0.7 mmBERT + 0.3 LLM};
+\node[data, cb] (OUT) at (16.95,-3.55) {\code{OUT} output\_11.csv\\ \dt Ids in input order};
+\node[font=\dt\itshape, inner sep=1pt] (nLV) at (13.625,-2.78) {optional, file jobs only; needs an API key};
 
 \draw[flow] (IN) -- (PP);
 \draw[flow] (PP) -- (PF);
-\draw[flow] (PF) -- (TK);
-\draw[flow] (TK.east) -- ++(0.6,0) |- (ENC.west);
-\draw[flow] (TK.east) -- ++(0.6,0) |- (QB.west);
-\draw[flow] (ENC) -- (CH1);
-\draw[flow] (CH1) -- (SM1);
-\draw[flow] (QB) -- (CH2);
-\draw[flow] (CH2) -- (SM2);
-\draw[flow] (SM1) -- (LV);
+\draw[flow] (PF) -- (ENC);
+\draw[flow] (ENC) -- (CH);
+\draw[flow] (CH) -- (LV);
 \draw[flow] (LV) -- (HV);
 \draw[flow] (HV) -- (OUT);
-\draw[flow] (SM1.east) -- ++(0.45,0) |- (EN.west);
-\draw[flow] (SM2.east) -- ++(0.45,0) |- (EN.west);
-\draw[flow] (TK.east) -- ++(0.6,0) |- (PL.west);
-\draw[flow] (PL) -- (LP);
-\coordinate (J) at ($(OUT.east)+(0.5,0)$);
-\draw[flow] (LP.east) -- (LP.east -| J) |- (EN.east);
-\draw[flow] (EN) -- (OUT);
-
-% sub-system groups
 \begin{scope}[on background layer]
-  \node[group, fit=(PP)(PF)(TK)] (gPre) {};
-  \node[group, densely dotted, rounded corners=4pt, inner sep=4pt, fit=(LV)(HV)] (gLV) {};
-  \node[font=\scriptsize\itshape, anchor=north, inner sep=2pt] (nLV) at (gLV.south)
-    {file predictions only; model alone if no key};
-  \node[group, fit=(ENC)(SM1)(gLV)(nLV)] (gEnc) {};
-  \node[group, fit=(QB)(LA)(SM2)] (gQl) {};
-  \node[group, fit=(PL)(LP)] (gLLM) {};
+  \node[draw=black, densely dotted, line width=0.5pt, rounded corners=3pt, inner sep=2.5pt, fit=(LV)(HV)(nLV)] {};
 \end{scope}
-\node[glabel] at (gLLM.north west) {Prompted-LLM experiment (Qwen3-8B, CV only, not deployed)};
-\node[glabel] at (gPre.north west) {Preprocessing};
-\node[glabel] at (gEnc.north west) {Encoder path (mmBERT) with hosted LLM vote};
-\node[glabel] at (gQl.north west) {QLoRA experiment (not deployed)};
+
+% trained weights from the final fit into the deployed encoder
+\draw[weak] (FF.south) -- (FF.south |- 0,-2.1) -| (ENC.north)
+  node[pos=0.25, above, font=\dt, inner sep=1pt] {trained weights};
 
 % deployed-system marker
-\ifdefstring{\TLdeployed}{mmbert}{%
-  \draw[deployed, rounded corners=6pt] ([shift={(-2pt,-2pt)}]gEnc.south west) rectangle ([shift={(2pt,2pt)}]gEnc.north east);
-  \node[tag, anchor=south east] at (gEnc.north east) {deployed system};}{}
-\ifdefstring{\TLdeployed}{qlora}{%
-  \draw[deployed, rounded corners=6pt] ([shift={(-2pt,-2pt)}]gQl.south west) rectangle ([shift={(2pt,2pt)}]gQl.north east);
-  \node[tag, anchor=south east] at (gQl.north east) {deployed system};}{}
-\ifdefstring{\TLdeployed}{ensemble}{%
-  \draw[deployed] ([shift={(-3pt,-3pt)}]EN.south west) rectangle ([shift={(3pt,3pt)}]EN.north east);
-  \node[tag, anchor=north] at ([yshift=-6pt]EN.south) {deployed system};}{}
-\ifdefstring{\TLdeployed}{pending}{%
-  \node[tag, font=\scriptsize, anchor=north, align=center] at ([yshift=-8pt]EN.south)
-    {deployed path:\\ chosen by\\ CV selection};}{}
+\ifdefstring{\TLdeployed}{mmbert}{\node[tag, anchor=west] at ([xshift=4pt]tagC.east) {deployed system: thick borders (mmBERT R5)};}{}
+\ifdefstring{\TLdeployed}{qlora}{\node[tag, anchor=west] at ([xshift=4pt]tagC.east) {deployed system: QLoRA Qwen3-4B (not drawn)};}{}
+\ifdefstring{\TLdeployed}{ensemble}{\node[tag, anchor=west] at ([xshift=4pt]tagC.east) {deployed system: mmBERT + QLoRA ensemble (not drawn)};}{}
+\ifdefstring{\TLdeployed}{pending}{\node[tag, anchor=west] at ([xshift=4pt]tagC.east) {deployed path chosen by CV selection};}{}
 
-% ---------------- Annotation sub-system (labels for Source A) ----------------
-\node[src] (L1) at (0,-3.3) {\code{L1}\enspace Claude Sonnet\\ \detail{labeller (every comment)}};
-\node[src] (L2) at (0,-4.45) {\code{L2}\enspace Gemini labeller\\ \detail{gemini-3.5-flash-lite}};
-\node[train] (AD) at (3.6,-3.875) {\code{AD}\\ gpt-oss-120b\\ adjudicator\\ \detail{only on L1/L2 disagreement;\\ 3-way splits dropped}};
-\draw[flow] (L1.east) -- ++(0.35,0) |- (AD.west);
-\draw[flow] (L2.east) -- ++(0.35,0) |- (AD.west);
-
-\begin{scope}[on background layer]
-  \node[group, fit=(L1)(L2)(AD)] (gAnn) {};
-\end{scope}
-\node[glabel] at (gAnn.north west) {Annotation of Source A (L1 vs L2: Cohen's $\kappa$ = 0.717)};
-
-% ---------------- Training sub-system ----------------
-\node[src] (SA) at (0,-6.65) {\code{SA}\enspace Source A\\ \detail{real YouTube comments}};
-\node[src] (SB) at (0,-7.9) {\code{SB}\enspace Source B\\ \detail{translated English data}};
-\node[src] (SC) at (0,-9.15) {\code{SC}\enspace Source C\\ \detail{romanised copies}};
-\node[src] (SD) at (0,-10.4) {\code{SD}\enspace Source D\\ \detail{synthetic comments}};
-
-\node[train] (RS) at (3.6,-8.525) {\code{RS}\\ Recipe sampler\\ \detail{R0--R5; leakage and\\ near-duplicate guards}};
-\node[train] (CW) at (6.8,-8.525) {\code{CW}\\ Class-weighted\\ cross-entropy loss};
-\node[train] (CV) at (10.0,-8.525) {\code{CV}\\ 5-fold video-grouped\\ cross-validation\\ \detail{selects recipe and model}};
-\node[train] (FF) at (13.4,-8.525) {\code{FF}\\ Final fit\\ \detail{all labelled Source A\\ comments + recipe data;\\ fixed epochs}};
-
-\foreach \s in {SA,SB,SC,SD} \draw[flow] (\s.east) -- ++(0.35,0) |- (RS.west);
-\draw[flow] (RS) -- (CW);
-\draw[flow] (CW) -- (CV);
-\draw[flow] (CV) -- (FF);
-\draw[flow] (AD.south) -- (AD.south |- 0,-5.85) -| (SA.north)
-  node[pos=0.25, above, font=\scriptsize] {agreed or adjudicated labels};
-
-\begin{scope}[on background layer]
-  \node[group, fit=(SA)(SD)(RS)(FF)] (gTrain) {};
-\end{scope}
-\node[glabel, anchor=north west] at (gTrain.south west) {Training sub-system (offline, Kaggle T4 GPU)};
-
-\draw[weak] (FF.north) -- (FF.north |- gQl.south)
-  node[pos=0.72, right, font=\scriptsize, align=left] {trained weights\\ (encoder or\\ QLoRA path)};
-
-% ---------------- Legend ----------------
-\node[anchor=north west, font=\scriptsize, inner sep=4pt, draw=black, line width=0.5pt]
-  (LEG) at (16.2,-5.4) {%
-  \renewcommand{\arraystretch}{1.1}%
-  \begin{tabular}{@{}l@{\hspace{5pt}}l@{\hspace{12pt}}l@{\hspace{5pt}}l@{}}
-  \multicolumn{4}{@{}l}{\textbf{Legend}}\\ \hline
-  IN  & Input comment                     & OUT & Output label / output\_11.csv \\
-  PP  & Text normalisation (clean\_text)  & L1  & Claude Sonnet labeller \\
-  PF  & Claim--comment pairing / prompt   & L2  & Gemini labeller \\
-  TK  & Tokeniser                         & AD  & gpt-oss-120b adjudicator \\
-  ENC & mmBERT-base encoder               & SA  & Source A: real YouTube comments \\
-  QB  & Qwen3-4B base model (4-bit)       & SB  & Source B: machine-translated \\
-  LA  & LoRA adapters (QLoRA)             & SC  & Source C: romanised copies \\
-  PL  & Prompted Qwen3-8B (few-shot)      & SD  & Source D: synthetic comments \\
-  LP  & Label parsing to one-hot          & RS  & Recipe sampler (R0--R5) \\
-  CH  & 3-way classification head         & CW  & Class-weighted loss \\
-  SM  & Softmax                           & CV  & 5-fold video-grouped CV \\
-  EN  & Ensemble (probability averaging)  & FF  & Final fit on all labelled data \\
-  LV  & LLM vote (Gemini, Groq fallback)  & HV  & Hybrid vote (0.7 mmBERT + 0.3 LLM) \\
+% ---------------- Legend (block codes) ----------------
+\node[anchor=north west, inner sep=0pt, font=\dt] (LEG) at (0.05,-4.45) {%
+  \renewcommand{\arraystretch}{0.95}%
+  \begin{tabular}{@{}>{\bfseries}l@{\hspace{3pt}}p{3.65cm}>{\bfseries}l@{\hspace{3pt}}p{3.65cm}>{\bfseries}l@{\hspace{3pt}}p{3.65cm}>{\bfseries}l@{\hspace{3pt}}p{3.3cm}@{}}
+  \multicolumn{8}{@{}l}{\textbf{Legend}}\\
+  YT & YouTube Data API v3                    & SA & Source A: real YouTube comments        & FF  & Final fit on all labelled data       & CH  & 3-way head and softmax \\
+  CL & Cleaning and anonymisation             & SX & Sources B, C, D (training only)        & IN  & Input comment                        & LV  & LLM vote (Gemini, Groq fallback) \\
+  L1 & LLM labeller 1: Claude Sonnet          & RS & Recipe sampler (R0--R5)                & PP  & Text normalisation (clean\_text)     & HV  & Hybrid vote (0.7 / 0.3) \\
+  L2 & LLM labeller 2: Gemini                 & TR & Class-weighted training of candidates  & PF  & Claim--comment pairing, tokeniser    & OUT & Output file output\_11.csv \\
+  AD & gpt-oss-120b adjudicator               & CV & 5-fold video-grouped CV and selection  & ENC & mmBERT-base encoder                  &     & \\
   \end{tabular}};
 
 % block-type key
-\node[anchor=north west, font=\scriptsize] at ([yshift=-4pt]LEG.south west) {%
-  \tikz\node[draw,fill=cData,minimum size=7pt,inner sep=0]{}; data\quad
-  \tikz\node[draw,fill=cPrep,minimum size=7pt,inner sep=0]{}; processing\quad
-  \tikz\node[draw,fill=cModel,minimum size=7pt,inner sep=0]{}; model\quad
-  \tikz\node[draw,fill=cHead,minimum size=7pt,inner sep=0]{}; head\quad
-  \tikz\node[draw,fill=cTrain,minimum size=7pt,inner sep=0]{}; training};
+\node[anchor=north west, font=\dt, inner sep=0pt] at ([yshift=-3pt]LEG.south west) {%
+  Fill shows block type:\enspace
+  \tikz\node[draw,fill=cData,minimum size=6pt,inner sep=0]{}; data\quad
+  \tikz\node[draw,fill=cPrep,minimum size=6pt,inner sep=0]{}; processing\quad
+  \tikz\node[draw,fill=cModel,minimum size=6pt,inner sep=0]{}; model\quad
+  \tikz\node[draw,fill=cTrain,minimum size=6pt,inner sep=0]{}; training\qquad
+  \tikz\draw[densely dashed, -{Stealth[length=1.4mm]}, line width=0.5pt] (0,0) -- (0.5,0); trained weights\qquad
+  thick border: deployed path};
 
 \end{tikzpicture}
 \end{document}

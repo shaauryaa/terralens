@@ -25,12 +25,15 @@ def test_missing_codes_flags_box_and_legend():
     assert "OUT" in missing     # legend row, no box
 
 
-def test_hosted_vote_in_deployed_box_and_experiments_marked():
+def test_three_lanes_compact_codes_and_optional_vote():
     tex = mad.SOURCE.read_text(encoding="utf-8")
-    assert "fit=(ENC)(SM1)(gLV)(nLV)" in tex
-    assert "file predictions only; model alone if no key" in tex
-    assert "Prompted-LLM experiment (Qwen3-8B, CV only, not deployed)" in tex
-    assert "QLoRA experiment (not deployed)" in tex
+    for lane in ("(a) Data and annotation (offline)", "(b) Training and selection (offline, Kaggle T4)",
+                 "(c) Inference (deployed)"):
+        assert lane in tex
+    assert len(mad.BLOCK_CODES) <= 19 and len(set(mad.BLOCK_CODES)) == len(mad.BLOCK_CODES)
+    assert "fit=(LV)(HV)(nLV)" in tex          # hosted LLM vote marked as optional
+    assert "-| (ENC.north)" in tex             # trained weights flow into the deployed encoder
+    assert r"\kappa = 0.717" in tex
 
 
 def test_set_deployed_replaces_marker_once():

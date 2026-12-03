@@ -3,8 +3,9 @@
 Source: paper/figures/architecture.tex (standalone TikZ; the paper uses the same file).
 Output: docs/figures/architecture.pdf and docs/figures/architecture.png (300 dpi, rendered with pymupdf).
 
-The deployed box holds the mmBERT path and the hosted LLM vote (LV: Gemini, Groq fallback; HV: 0.7 x mmBERT
-probabilities + 0.3 x one-hot LLM label, file predictions only). The build stops if a block code in BLOCK_CODES is
+Three lanes, drawn at the printed width of a full-width IEEE figure (7.16 in): (a) data and annotation, (b) training
+and selection, (c) inference. Lane (c) is the deployed mmBERT path with the optional hosted LLM vote (LV: Gemini,
+Groq fallback; HV: 0.7 x mmBERT probabilities + 0.3 x one-hot LLM label, file predictions only). The build stops if a block code in BLOCK_CODES is
 missing from the source, so the figure and its legend stay complete.
 
 The deployed-system marker is the macro ``\\TLdeployed`` at the top of the TikZ file (pending, mmbert, qlora or
@@ -35,8 +36,9 @@ OUT_DIR = ROOT / "docs" / "figures"
 DPI = 300
 SEED = 42  # no randomness here; kept for the project convention
 DEPLOYED_CHOICES = ("pending", "mmbert", "qlora", "ensemble")
-BLOCK_CODES = ("IN", "PP", "PF", "TK", "ENC", "QB", "LA", "CH", "SM", "LV", "HV", "EN", "OUT",
-               "SA", "SB", "SC", "SD", "RS", "CW", "CV", "FF", "PL", "LP", "L1", "L2", "AD")
+BLOCK_CODES = ("YT", "CL", "L1", "L2", "AD", "SA", "SX",          # (a) data and annotation
+               "RS", "TR", "CV", "FF",                            # (b) training and selection
+               "IN", "PP", "PF", "ENC", "CH", "LV", "HV", "OUT")  # (c) inference (deployed)
 MARKER_RE = re.compile(r"\\providecommand\{\\TLdeployed\}\{([a-z]*)\}")
 
 
