@@ -1,8 +1,2 @@
 \section{Deployment}\label{sec:deploy}
-The deployed model is mmBERT R5 (seed 42) fitted on all 3,825 labelled comments plus the R5 extra data. A FastAPI
-application on Azure Container Apps classifies one comment or turns an \texttt{input.csv} or Excel file into
-\texttt{output\_11.csv}, adding the LLM vote of Eq.~(\ref{eq:hybrid}) when an API key is set; a command-line
-predictor runs the same code. Ids stay unchanged and in input order, and the written file is deleted if the row
-count, Id sequence, header or any label fails a re-read check. On an adversarial 1,000-row mock file (odd and
-duplicated Ids, empty comments), the hosted app on two CPU threads returned all 1,000 Ids exactly and in order in
-47\,s (21.3 rows/s), with 0 label differences from the local predictor, far inside the 10-minute target (O7).
+The model deployed is mmBERT R5 (seed 42), fitted on all 3,825 labelled comments and the R5 extra data. A FastAPI application on Azure Container Apps classifies one comment or turns an \texttt{input.csv} or Excel file into \texttt{output\_11.csv}, adding the LLM vote of Eq.~(\ref{eq:hybrid}) when an API key is set; a command-line predictor runs the same code. Ids remain the same and in input order, and the written file is removed if the row count, Id sequence, header or any label fails a re-read check. On an adversarial 1,000-row mock file (odd and duplicated Ids, empty comments), the hosted app on two CPU threads returned all 1,000 Ids exactly and in order in 47\,s (21.3 rows/s), well within the 10-minute target (O7), and with 0 label differences from the local predictor.

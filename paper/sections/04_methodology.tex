@@ -1,37 +1,21 @@
 \section{Methodology}\label{sec:method}
-\textbf{Preprocessing.} One function (PP in Fig.~\ref{fig:architecture}) serves training and prediction: Unicode
-NFC, removal of HTML, URLs and @mentions, emoji to text, and shortened elongation. The claim is paired with the
-comment as a second segment, so the model reads the target explicitly.
+\textbf{Preprocessing.} One function (PP in Fig.~\ref{fig:architecture}) serves both training and prediction: Unicode NFC, HTML/URL/@mention removal, emoji to text, and shortened elongation. The claim is paired with the comment as a second segment, so the model reads the target explicitly.
 
-\textbf{Models.} (a) \emph{Prompted LLMs}: Qwen3-8B~\cite{qwen3} and Gemma~3 12B~\cite{gemma3}, 4-bit, zero- and
-five-shot with examples from training data only. (b) \emph{Encoders}: XLM-R~\cite{conneau2020xlmr},
-MuRIL~\cite{khanuja2021muril}, IndicBERT~v2~\cite{doddapaneni2023indicbert} and mmBERT-base~\cite{marone2025mmbert}
-(22 layers, mean pooling) with a three-way head; maximum length 128, learning rate $2\cdot10^{-5}$, up to 5 epochs.
-(c) \emph{QLoRA}: Qwen3-4B in 4-bit NF4 with LoRA adapters ($r=16$, $\alpha=32$) on attention and MLP projections
-and last-token pooling into a three-way head; maximum length 192, learning rate $2\cdot10^{-4}$, up to 2 epochs.
-All runs use fp16 and seed 42 on one 16\,GB T4 GPU.
+\textbf{Models.} (a) \emph{Prompted LLMs}: Qwen3-8B~\cite{qwen3} and Gemma 3 12B~\cite{gemma3} (4-bit, zero- and five-shot with examples from training data only). (b) \emph{Encoders}: XLM-R~\cite{conneau2020xlmr}, MuRIL~\cite{khanuja2021muril}, IndicBERT v2~\cite{doddapaneni2023indicbert} and mmBERT-base~\cite{marone2025mmbert} (22 layers, mean pooling) with a three-way head; maximum length 128, learning rate $2\cdot10^{-5}$, up to 5 epochs. (c) \emph{QLoRA}: Qwen3-4B in 4-bit NF4 with LoRA adapters ($r=16$, $\alpha=32$) on attention and MLP projections and last-token pooling into a three-way head; maximum length 192, learning rate $2\cdot10^{-4}$, up to 2 epochs. All runs are performed with fp16 and seed 42 on a single 16\,GB T4 GPU.
 
-\textbf{Class weighting and data recipes.} Cross-entropy is weighted by inverse class frequency, because Against
-is 2.6\% of Source A. R0: Source A only (control); R1: at most 1,500 extra rows in a 25/10/65 mix; R2: at most 600
-extra Against rows; R3: all extra rows at loss weight 0.3; R4: one epoch on extra data, then Source A only; R5: all
-extra data except the Kaggle Against tweets, class weights over all rows. R1--R4 keep the class weights of R0, so
-they differ from the control only in data. Romanised copies of held-out comments are always dropped.
+\textbf{Class weighting and data recipes.} Cross-entropy is weighted by inverse class frequency, because Against is 2.6\% of Source A. R0: Source A only (control); R1: at most 1,500 extra rows in a 25/10/65 mix; R2: at most 600 extra Against rows; R3: all extra rows at loss weight 0.3; R4: one epoch on extra data, then Source A only; R5: all extra data except Kaggle Against tweets, class weights over all rows. R1--R4 retain the class weights of R0, and so differ from the control only in data. Romanised copies of held-out comments are always dropped.
 
-\textbf{Video-grouped CV and metrics.} Every candidate is trained five times on the 3,287 train and validation
-comments, each fold holding out whole videos, and scored on pooled out-of-fold (OOF) predictions with
+\textbf{Video-grouped CV and metrics.} Each candidate is trained five times on the 3,287 train and validation comments, with each fold holding out whole videos, and scored on pooled out-of-fold (OOF) predictions with
 \begin{equation}
 \mathrm{F1}_{\text{macro}} = \frac{1}{|C|}\sum_{c\in C}\mathrm{F1}_c ,\quad C=\{\text{Favour},\text{Against},\text{None}\}.
 \end{equation}
-Confidence intervals resample videos (1,000 draws), because comments under one video are correlated.
+Confidence intervals resample videos (1,000 draws), as comments under one video are correlated.
 
-\textbf{Selection score.} The hidden set has an unknown class mix, and a model good only under the observed 76\%
-None mix could fail there. We rank a candidate $m$ by
+\textbf{Selection score.} The class mix of the hidden set is unknown, and a model that works well for the observed 76\% None mix may not work there. We rank a candidate $m$ by
 \begin{equation}
 S(m) = \tfrac{1}{2}\left[\mathrm{F1}_{\text{obs}}(m) + \mathrm{F1}_{\text{bal}}(m)\right],
 \end{equation}
-with $\mathrm{F1}_{\text{obs}}$ the pooled OOF Macro F1 and $\mathrm{F1}_{\text{bal}}$ the mean Macro F1 after
-resampling OOF rows to a 33/33/33 mix (1,000 draws), in the spirit of prior-shift
-analysis~\cite{saerens2002adjusting}. Algorithm~\ref{alg:select} visits the cheapest candidates first.
+with $\mathrm{F1}_{\text{obs}}$ the pooled OOF Macro F1 and $\mathrm{F1}_{\text{bal}}$ the mean Macro F1 after resampling OOF rows to a 33/33/33 mix (1,000 draws), in the spirit of prior-shift analysis~\cite{saerens2002adjusting}. In Algorithm~\ref{alg:select}, the cheapest candidates are visited first.
 
 \begin{algorithm}[t]
 \caption{Prior-robust, cost-ordered model selection}
@@ -53,16 +37,12 @@ analysis~\cite{saerens2002adjusting}. Algorithm~\ref{alg:select} visits the chea
 \begin{equation}
 \mathbf{p}_{\text{ens}} = \textstyle\sum_k w_k\,\mathbf{p}_k ,
 \end{equation}
-where the weights for fold $j$ are chosen on the other folds only (simplex grid, step 0.1, maximising the mean of
-Macro F1 and class-reweighted Macro F1), so the OOF score is never tuned on the rows it scores. The deployed hybrid
-adds one LLM label $y_{\text{LLM}}$ as a one-hot vector $\mathbf{e}$,
+where the weights for fold $j$ are selected only on the other folds (simplex grid, step 0.1, maximising the mean of Macro F1 and class-reweighted Macro F1), so the OOF score is never tuned on the rows it scores. The deployed hybrid adds one LLM label $y_{\text{LLM}}$ as a one-hot vector $\mathbf{e}$,
 \begin{equation}
 \mathbf{p}_{\text{hyb}} = 0.7\,\mathbf{p}_{\text{enc}} + 0.3\,\mathbf{e}(y_{\text{LLM}}),\quad
 \hat{y}=\arg\max_c \mathbf{p}_{\text{hyb},c};
 \label{eq:hybrid}
 \end{equation}
-rows the LLM does not answer keep the encoder label. The 0.7/0.3 rule was fixed before the test check.
+rows that the LLM does not answer retain the encoder label. The 0.7/0.3 rule was fixed before the test check.
 
-\textbf{No threshold tuning; test used once.} Per-class logit offsets tuned on validation lowered test Macro F1 in
-9 of 13 earlier fixed-split runs, so no system uses them. The hosted model is trained on train and validation,
-scored once on test, then retrained on all 3,825 labelled comments with the same number of epochs.
+\textbf{No threshold tuning; test used once.} No system uses per-class logit offsets tuned on validation, as they reduced test Macro F1 in 9 out of 13 previous fixed-split runs. The hosted model is trained on train and validation, scored once on test, and retrained on all 3,825 labelled comments with the same number of epochs.

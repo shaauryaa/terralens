@@ -1,31 +1,13 @@
 \section{Related Work}\label{sec:related}
-\textbf{Stance detection.} SemEval-2016 Task~6~\cite{mohammad2016semeval} defined target-specific stance on tweets
-and evaluated it with Macro-averaged F1; K\"u\c{c}\"uk and Can~\cite{kucuk2020stance} survey the field. VAST
-extends stance to zero-shot topics~\cite{allaway2020vast}, and few-shot cross-lingual transfer of stance models
-has been studied with sentiment-based pre-training~\cite{hardalov2022fewshot}. Hindi--English code-mixed stance
-was annotated on tweets about demonetisation~\cite{swami2018stance}; GLUECoS~\cite{khanuja2020gluecos} shows that
-code-switched text remains hard for multilingual models.
+\textbf{Stance detection.} SemEval-2016 Task 6~\cite{mohammad2016semeval} defined target-specific stance on tweets and assessed it using Macro-averaged F1; K\"u\c{c}\"uk and Can~\cite{kucuk2020stance} survey the field. VAST extends stance to zero-shot topics~\cite{allaway2020vast} and few-shot cross-lingual transfer of stance models has been studied using sentiment-based pre-training~\cite{hardalov2022fewshot}. Hindi--English code-mixed stance was annotated on tweets related to demonetisation~\cite{swami2018stance} and code-switched text continues to be challenging for multilingual models~\cite{khanuja2020gluecos}.
 
-\textbf{Climate resources.} GWSD~\cite{luo2020gwsd} labels about 2K news sentences for stance on global warming;
-ClimateStance and ClimateReddit~\cite{vaid2022climatestance} label tweets and Reddit comments;
-ClimaConvo~\cite{shiwakoti2024climaconvo} annotates 15,309 tweets for stance, hate speech and humour. Related tasks
-are contrarian-claim classification~\cite{coan2021cards} and claim verification~\cite{diggelmann2020climatefever}.
-All are in English.
+\textbf{Climate resources.} GWSD~\cite{luo2020gwsd} labels about 2K news sentences for stance on global warming; ClimateStance and ClimateReddit~\cite{vaid2022climatestance} label tweets and Reddit comments; ClimaConvo~\cite{shiwakoti2024climaconvo} annotates 15,309 tweets for stance, hate speech and humour. Contrarian-claim classification~\cite{coan2021cards} and claim verification~\cite{diggelmann2020climatefever} are related tasks. All are in English.
 
-\textbf{Encoders and LLMs.} BERT~\cite{devlin2019bert} and XLM-R~\cite{conneau2020xlmr} established (multilingual)
-pre-trained encoders; MuRIL~\cite{khanuja2021muril} and IndicBERT~v2~\cite{doddapaneni2023indicbert} target Indian
-languages. ModernBERT~\cite{warner2025modernbert} modernised the architecture and mmBERT~\cite{marone2025mmbert}
-trained it on over 1,800 languages. LLMs such as Qwen3~\cite{qwen3} and Gemma~3~\cite{gemma3} label stance by
-prompting~\cite{cruickshank2023prompting} or are fine-tuned with LoRA~\cite{hu2022lora} and
-QLoRA~\cite{dettmers2023qlora}.
+\textbf{Encoders and LLMs.} BERT~\cite{devlin2019bert} and XLM-R~\cite{conneau2020xlmr} introduced (multilingual) pre-trained encoders, while MuRIL~\cite{khanuja2021muril} and IndicBERT v2~\cite{doddapaneni2023indicbert} focus on Indian languages. ModernBERT~\cite{warner2025modernbert} modernised the architecture and mmBERT~\cite{marone2025mmbert} trained it on over 1,800 languages. LLMs like Qwen3~\cite{qwen3} and Gemma 3~\cite{gemma3} label stance by prompting~\cite{cruickshank2023prompting} or are fine-tuned with LoRA~\cite{hu2022lora} and QLoRA~\cite{dettmers2023qlora}.
 
-\textbf{Transfer by translation.} Translated text is a standard way to add training data in Natural Language
-Processing, from back-translation in machine translation~\cite{sennrich2016backtranslation} to cross-lingual
-transfer. IndicTrans2~\cite{gala2023indictrans2} translates English into all 22 scheduled Indian languages.
+\textbf{Transfer by translation.} In Natural Language Processing, translated text is a common approach to providing training data, as in back-translation in machine translation~\cite{sennrich2016backtranslation} or cross-lingual transfer. IndicTrans2~\cite{gala2023indictrans2} translates English into all 22 scheduled Indian languages.
 
-\textbf{Research gap.} No prior study combines a climate target, Hindi or Bengali, romanised and code-mixed text,
-leakage-safe grouped evaluation and a deployed system (Table~\ref{tab:related}), and the value of translated
-English stance data for romanised video comments is unmeasured. TerraLens fills both gaps.
+\textbf{Research gap.} The value of translated English stance data for romanised video comments is unmeasured, and no prior study has integrated a climate target, Hindi or Bengali, romanised and code-mixed text, leakage-safe grouped evaluation and a deployed system (Table~\ref{tab:related}). TerraLens fills both gaps.
 
 \begin{table}[t]
 \centering

@@ -1,16 +1,4 @@
 \section{Ethics and Limitations}\label{sec:limits}
-\textbf{Ethics.} No author attributes are used or released; handles become \texttt{@user}, and a public release
-holds comment Ids and labels only. TerraLens is an advisory aid, not a tool for moderating content or judging
-individuals.
+\textbf{Ethics.} No author attributes are used or released, handles are replaced by \texttt{@user}, and a public release contains only comment Ids and labels. TerraLens is an advisory tool, not a tool for content moderation or for judging individuals.
 
-\textbf{Limitations.} (1) The labels come from LLM annotators, which may carry their own biases, and have not been
-checked by native speakers. On 303 English ClimateStance comments with agreeing human
-labels~\cite{vaid2022climatestance}, the annotators reached Macro F1 0.637 (Claude Sonnet), 0.641 (Gemini) and
-0.608 (gpt-oss-120b); ClimateStance calls opposition to climate policy Against (None here), so these understate
-agreement. The Fleiss' $\kappa$ of 0.784 used items where two models already agreed and is biased upward. (2) Against
-is small (100 comments; 4 of 64 videos lean sceptic), so Against F1 has wide intervals; the Bengali test split has
-only 4 Against comments. (3) QLoRA and the ensembles were scored on folds 0--2 only (GPU budget), and the ensemble is
-not hosted: Qwen3-4B on 2 vCPUs is estimated (not measured) at 141 minutes per 1,000 comments.
-(4) The voting LLM (gemini-3.5-flash-lite) also labelled the data, so the hybrid test score is optimistic (encoder
-alone: 0.563). (5) Translated sources differ from video comments in domain and label definitions. (6) The hidden
-set's class mix is unknown; the balanced-prior score reduces but does not remove this risk.
+\textbf{Limitations.} (1) The labels are provided by LLM annotators, which can have their own biases, and are not verified by native speakers. The annotators achieved Macro F1 0.637 (Claude Sonnet), 0.641 (Gemini) and 0.608 (gpt-oss-120b) on 303 English ClimateStance comments with agreeing human labels~\cite{vaid2022climatestance}; ClimateStance labels opposition to climate policy as Against (None here), so these scores understate agreement. The Fleiss' $\kappa$ of 0.784 was computed on items where two models already agreed and is biased upwards. (2) Against is small (100 comments; 4 of 64 videos lean sceptic), so Against F1 has wide intervals; the Bengali test split has only 4 Against comments. (3) QLoRA and the ensembles were scored on folds 0--2 only (GPU budget), and the ensemble is not hosted: Qwen3-4B on 2 vCPUs is estimated (not measured) at 141 minutes per 1,000 comments. (4) The hybrid test score is optimistic, since the voting LLM (gemini-3.5-flash-lite) also labelled the data (encoder alone: 0.563). (5) Translated sources vary in domain and label definitions from video comments. (6) The class mix of the hidden set is not known; the balanced-prior score reduces but does not eliminate this risk.

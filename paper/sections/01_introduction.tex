@@ -1,21 +1,7 @@
 \section{Introduction}
-Stance detection decides whether a text is in favour of, against, or neutral toward a target
-claim~\cite{mohammad2016semeval,kucuk2020stance}. Hindi and Bengali are among the most spoken languages in the
-world, and YouTube, with an advertising audience of about 491 million in India in early
-2025~\cite{datareportal2025india}, holds an open, large-scale record of how their speakers discuss climate change. We study the claim ``Climate change and global warming is a serious concern'' in Hindi and Bengali YouTube comments,
-with three classes: \emph{Favour}, \emph{Against} and \emph{None}. The task is hard for four reasons. Comments
-mix scripts and languages (Devanagari, Bengali script, romanised text and Hindi--English or Bengali--English
-code-mixing). Stance is often implicit or sarcastic (``tamper with nature and this is what happens''). Many
-comments mention weather, pollution or trees without taking a position on the claim. Against comments are rare:
-2.6\% of the labelled comments.
+Stance detection determines the attitude of a text towards a target claim~\cite{mohammad2016semeval,kucuk2020stance}. Hindi and Bengali are among the most widely spoken languages in the world, and YouTube, which has an advertising audience of approximately 491 million in India in early 2025~\cite{datareportal2025india}, holds an open, large-scale record of how their speakers discuss climate change. The claim ``Climate change and global warming is a serious concern'' is studied in Hindi and Bengali YouTube comments with three classes: \emph{Favour}, \emph{Against} and \emph{None}. There are four difficulties in the task. Scripts and languages (Devanagari, Bengali script, romanised text and Hindi--English or Bengali--English code-mixing) are mixed in the comments. Stance is frequently implied or sarcastic (``tamper with nature and this is what happens''). A lot of comments refer to weather, pollution or trees, but do not take a stance on the claim. Against comments are rare: 2.6\% of the labelled comments.
 
-Fig.~\ref{fig:architecture} shows the full system: annotation, training and selection, and deployment.
-Fig.~\ref{fig:positioning} places TerraLens among three lines of prior work. We build on two base papers:
-SemEval-2016 Task~6~\cite{mohammad2016semeval} for the target-claim formulation and Macro F1, and
-QLoRA~\cite{dettmers2023qlora} for parameter-efficient fine-tuning of an LLM classifier (via \texttt{bitsandbytes}
-and \texttt{peft}). \textbf{Research gap:} climate stance resources are English-only (G1), translated training data has not
-been tested on romanised and code-mixed comments (G2), and models are chosen on small splits with an unknown
-class mix at deployment (G3).
+Fig.~\ref{fig:architecture} illustrates the complete system: annotation, training and selection, and deployment. TerraLens is compared to three lines of previous work in Fig.~\ref{fig:positioning}. We build on two base papers: SemEval-2016 Task 6~\cite{mohammad2016semeval} for the target-claim formulation and Macro F1, and QLoRA~\cite{dettmers2023qlora} for parameter-efficient fine-tuning of an LLM classifier (via \texttt{bitsandbytes} and \texttt{peft}). \textbf{Research gap:} climate stance resources are English only (G1), translated training data has not been tested on romanised and code-mixed comments (G2), and models are selected on small splits, with an unknown class mix at deployment (G3).
 
 \begin{figure*}[t]
 \centering
@@ -33,7 +19,7 @@ fill colour only separates block types.}
 
 \begin{figure}[t]
 \centering
-\scalebox{0.85}{\input{figures/positioning}}
+\scalebox{0.78}{\input{figures/positioning}}
 \caption{Positioning of TerraLens. Each research line achieves something (+) and leaves a gap open (--); the
 gaps G1--G3 are addressed as shown on the right.}
 \label{fig:positioning}
@@ -41,19 +27,12 @@ gaps G1--G3 are addressed as shown on the right.}
 
 Our contributions are:
 \begin{enumerate}
-\item \textbf{TerraLens-YT}: 3,825 real, video-grouped Hindi and Bengali comments with a disclosed LLM annotation
-protocol ($\kappa=0.717$).
-\item \textbf{A controlled study of cross-lingual augmentation} with IndicTrans2-translated~\cite{gala2023indictrans2}
-English stance data in six recipes (R0--R5) under five-fold video-grouped cross-validation (CV); it raises
-balanced-prior Macro F1 from 0.553 to 0.648.
-\item \textbf{Prior-robust, cost-ordered model selection} (Algorithm~\ref{alg:select}): the selected
-mmBERT~+~QLoRA ensemble reaches CV Macro F1 0.716, and the deployed hybrid scores 0.637 on ten unseen videos.
+\item \textbf{TerraLens-YT}: 3,825 real, video-grouped Hindi and Bengali comments, labelled with a disclosed LLM annotation protocol ($\kappa=0.717$).
+\item \textbf{A controlled study of cross-lingual augmentation} with IndicTrans2-translated~\cite{gala2023indictrans2} English stance data in six recipes (R0--R5) under five-fold video-grouped cross-validation (CV); it improves balanced-prior Macro F1 from 0.553 to 0.648.
+\item \textbf{Prior-robust, cost-ordered model selection} (Algorithm~\ref{alg:select}): the selected mmBERT + QLoRA ensemble achieves CV Macro F1 0.716, while the deployed hybrid achieves 0.637 on ten unseen videos.
 \end{enumerate}
 
-Table~\ref{tab:objectives} lists targets fixed before the results were known. Section~\ref{sec:related} reviews
-related work, Sections~\ref{sec:dataset}--\ref{sec:results} give the dataset, method and results,
-Sections~\ref{sec:errors}--\ref{sec:deploy} error analysis and deployment, and Section~\ref{sec:limits} ethics and
-limitations.
+The targets set prior to the results are provided in Table~\ref{tab:objectives}. Section~\ref{sec:related} reviews related work, Sections~\ref{sec:dataset}--\ref{sec:results} present the dataset, method and results, Sections~\ref{sec:errors}--\ref{sec:deploy} error analysis and deployment, and Section~\ref{sec:limits} ethics and limitations.
 
 \begin{table}[t]
 \centering
@@ -66,9 +45,9 @@ limitations.
 \# & Target & Measured & Status \\
 \midrule
 O1 & Annotator $\kappa \ge 0.60$ & 0.717 & met \\
-O2 & OOF Macro F1 $\ge 0.65$ & 0.716$^a$ (0.637$^b$) & met (ensemble, CV); not met (hosted encoder) \\
-O3 & OOF Against F1 $\ge 0.45$ & 0.495$^a$ (0.373$^b$) & met (ensemble, CV); not met (hosted encoder) \\
-O4 & Balanced F1 $\ge$ obs.\ $-0.05$ & 0.700 vs 0.716$^a$ & met (ensemble, CV) \\
+O2 & OOF Macro F1 $\ge 0.65$ & 0.716$^a$ (0.637$^b$) & met$^a$; not met$^b$ \\
+O3 & OOF Against F1 $\ge 0.45$ & 0.495$^a$ (0.373$^b$) & met$^a$; not met$^b$ \\
+O4 & Balanced F1 $\ge$ obs.\ $-0.05$ & 0.700 vs 0.716$^a$ & met$^a$ \\
 O5 & Noise drop $\le 0.02$ & no drop$^b$ & met (hosted) \\
 O6 & 100\% Ids kept in order & 100\%$^b$ & met (hosted) \\
 O7 & 1,000 comments $\le$ 10 min & 47\,s$^b$ & met (hosted) \\

@@ -1,9 +1,5 @@
 \section{Error Analysis}\label{sec:errors}
-The fixed-split QLoRA model made 68 errors on the 522 validation comments; we sampled 40 and assigned causes by
-hand from English glosses. The most common confusion is None read as Favour (20 of 40), then Favour read as None
-(7). Leading causes are blame or conspiracy without a view on seriousness (6), topic but not target such as
-pollution or trees (5), generic praise (5), missing video context (4), sarcasm (4) and implicit stance (4); two
-look like label noise (Table~\ref{tab:errors}).
+The fixed-split QLoRA model made 68 errors on the 522 validation comments; we sampled 40 and assigned causes by hand from English glosses. The most frequent mistake is None read as Favour (20 of 40), followed by Favour read as None (7). The top causes are blame or conspiracy without a view on seriousness (6), topic but not target (5), generic praise (5), missing video context (4), sarcasm (4) and implicit stance (4); two appear to be label noise (Table~\ref{tab:errors}).
 
 \begin{table}[t]
 \centering
@@ -25,5 +21,4 @@ of rich people. & None & Fav. & blame \\
 \end{tabularx}
 \end{table}
 
-The model treats environmental vocabulary as a sign of concern: it misses rule 1 (target, not topic) and rule 5
-(blame alone is None) most.
+The model treats environmental vocabulary as an indicator of concern, and it most often misses rules 1 (target, not topic) and 5 (blame alone is None).
